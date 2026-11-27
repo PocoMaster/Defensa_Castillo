@@ -6,7 +6,7 @@ Inspirado en *Aldmark Calls for Aid*: sin economía ni construcción de base, to
 
 ## ▶️ Jugar
 
-- **Online:** https://pocomaster.github.io/Defensa_Castillo/ (GitHub Pages)
+- **Online:** https://pocomaster.github.io/Defensa_Castillo/ (GitHub Pages; se activa en *Settings → Pages → Deploy from a branch → main / root*)
 - **En local:** descarga el repositorio y haz **doble clic en `index.html`**. No necesita instalar nada ni servidor.
 
 ## 🎮 Cómo se juega
@@ -27,7 +27,7 @@ Inspirado en *Aldmark Calls for Aid*: sin economía ni construcción de base, to
 
 ## 🛠️ Tecnología
 
-JavaScript puro + Canvas 2D. Sin motores, sin librerías, sin paso de compilación. Todo el juego pesa menos de 100 KB.
+JavaScript puro + Canvas 2D. Sin motores, sin librerías, sin paso de compilación. Todo el juego pesa unos 80 KB.
 
 ```
 index.html          Página del juego
