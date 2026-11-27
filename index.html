@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Defensa del Castillo</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <canvas id="lienzo"></canvas>
+
+  <div id="barra-superior">
+    <div class="bloque">
+      <span class="icono">🏰</span>
+      <div class="barra"><div id="vida-castillo"></div></div>
+      <span id="texto-vida"></span>
+    </div>
+    <div class="bloque"><span class="icono">💰</span><span id="oro"></span></div>
+    <div class="bloque"><span class="icono">⚔️</span><span id="oleada"></span></div>
+    <div class="bloque botones">
+      <button id="btn-pausa" title="Pausa (Espacio)">⏸</button>
+      <button id="btn-velocidad" title="Velocidad">x1</button>
+    </div>
+  </div>
+
+  <div id="panel-inferior"></div>
+  <div id="mensaje"></div>
+  <div id="pantalla"></div>
+
+  <!-- Scripts normales (sin módulos): así funciona con doble clic en index.html, sin servidor -->
+  <script src="js/config.js"></script>
+  <script src="js/utilidades.js"></script>
+  <script src="js/iso.js"></script>
+  <script src="js/dibujo.js"></script>
+  <script src="js/mapa.js"></script>
+  <script src="js/entidades.js"></script>
+  <script src="js/juego.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/entrada.js"></script>
+  <script src="js/principal.js"></script>
+</body>
+</html>
