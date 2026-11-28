@@ -1,120 +1,167 @@
 // =====================================================================
-//  ENTRADA.JS — Ratón, pantalla táctil y teclado.
+//  ENTRADA.JS — Ratón, pantalla táctil y teclado (controles tipo Total War).
 //
-//  Clic izquierdo sobre tropa      -> seleccionarla (Mayús = añadir)
-//  Arrastrar                       -> recuadro de selección
-//  Clic en el suelo (con selección) -> mover allí
-//  Clic derecho                    -> mover allí
+//  Izquierdo: seleccionar (clic) / recuadro (arrastrar)
+//  Derecho:   mover (clic) / línea de formación (arrastrar) / atacar (sobre enemigo)
+//  Central o Alt+izquierdo: mover la cámara · Rueda: zoom
+//  Táctil:    toque = seleccionar; con algo seleccionado, toque en el suelo = mover;
+//             arrastrar con un dedo = mover la cámara
 // =====================================================================
 
 const ENTRADA = {
-  inicio: null,       // dónde empezó a pulsar
+  inicio: null,
   boton: 0,
   arrastrando: false,
-  caja: null,         // recuadro de selección en píxeles de pantalla
+  caja: null,
+  lineaFormacion: null,
+  teclas: new Set(),
+  raton: null,          // posición del ratón en el mundo
 
   init(lienzo) {
     lienzo.addEventListener('pointerdown', e => {
       lienzo.setPointerCapture(e.pointerId);
-      this.inicio = { x: e.clientX, y: e.clientY };
-      this.boton = e.button;
+      this.inicio = { x: e.clientX, y: e.clientY, mundo: CAMARA.aMundo(e.clientX, e.clientY), camX: CAMARA.x, camY: CAMARA.y };
+      this.boton = (e.button === 0 && e.altKey) ? 1 : e.button;
+      this.tactil = e.pointerType === 'touch';
       this.arrastrando = false;
     });
 
     lienzo.addEventListener('pointermove', e => {
-      J.raton = ISO.aMundo(e.clientX, e.clientY);
-      if (this.inicio && this.boton === 0 && !J.colocando) {
-        if (Math.hypot(e.clientX - this.inicio.x, e.clientY - this.inicio.y) > 8) this.arrastrando = true;
-        if (this.arrastrando) this.caja = { x1: this.inicio.x, y1: this.inicio.y, x2: e.clientX, y2: e.clientY };
+      this.raton = CAMARA.aMundo(e.clientX, e.clientY);
+      if (!this.inicio) return;
+      const dx = e.clientX - this.inicio.x, dy = e.clientY - this.inicio.y;
+      if (Math.hypot(dx, dy) > 8) this.arrastrando = true;
+      if (!this.arrastrando) return;
+      if (this.boton === 1 || (this.tactil && this.boton === 0)) {
+        CAMARA.x = this.inicio.camX - dx / CAMARA.escala;
+        CAMARA.y = this.inicio.camY - dy / CAMARA.escala;
+        CAMARA.limitar();
+      } else if (this.boton === 0) {
+        this.caja = { x1: this.inicio.x, y1: this.inicio.y, x2: e.clientX, y2: e.clientY };
+      } else if (this.boton === 2 && seleccionados().length) {
+        this.lineaFormacion = { a: this.inicio.mundo, b: this.raton };
       }
     });
 
     lienzo.addEventListener('pointerup', e => {
       if (!this.inicio) return;
-      const m = ISO.aMundo(e.clientX, e.clientY);
-      if (this.boton === 2) {
-        ordenarMovimiento(m.x, m.y);
-      } else if (this.arrastrando && this.caja) {
-        seleccionarEnCaja(this.caja, e.shiftKey);
-      } else {
-        clicEnMapa(e.clientX, e.clientY, m, e.shiftKey);
+      const m = CAMARA.aMundo(e.clientX, e.clientY);
+      if (this.boton === 0 && !this.arrastrando) {
+        clicIzquierdo(e.clientX, e.clientY, m, e.shiftKey || e.ctrlKey);
+      } else if (this.boton === 0 && this.caja) {
+        seleccionarEnCaja(this.caja, e.shiftKey || e.ctrlKey);
+      } else if (this.boton === 2) {
+        if (this.lineaFormacion && Math.hypot(this.lineaFormacion.b.x - this.lineaFormacion.a.x, this.lineaFormacion.b.y - this.lineaFormacion.a.y) > 1.5) {
+          ordenarLinea(seleccionados(), this.lineaFormacion.a, this.lineaFormacion.b);
+        } else {
+          clicDerecho(e.clientX, e.clientY, m);
+        }
       }
       this.inicio = null;
       this.caja = null;
+      this.lineaFormacion = null;
       this.arrastrando = false;
     });
 
-    lienzo.addEventListener('pointerleave', () => { if (!this.inicio) J.raton = null; });
     lienzo.addEventListener('contextmenu', e => e.preventDefault());
+    lienzo.addEventListener('wheel', e => {
+      e.preventDefault();
+      CAMARA.zoomEn(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
+    }, { passive: false });
 
     window.addEventListener('keydown', e => {
-      if (e.key === 'Escape') {
-        if (J.colocando) J.colocando = null;
-        else deseleccionarTodo();
-      } else if (e.key === ' ') {
-        e.preventDefault();
-        alternarPausa();
-      } else if (e.key === 'Delete' || e.key === 'Backspace') {
-        venderSeleccion();
-      } else if (e.key === 'q' || e.key === 'Q') {
-        seleccionarTodas();
+      this.teclas.add(e.key.toLowerCase());
+      if (e.key === ' ') { e.preventDefault(); alternarPausa(); }
+      if (e.key === 'Escape') deseleccionarTodo();
+      if (e.key === 'q' || e.key === 'Q') J.regimientos.forEach(r => { r.seleccionado = r.bando === 'aliado'; });
+      if (e.key === 'c' || e.key === 'C') CAMARA.centrarEnCastillo();
+      if (/^[1-9]$/.test(e.key)) {
+        const propios = J.regimientos.filter(r => r.bando === 'aliado');
+        const reg = propios[+e.key - 1];
+        if (reg) {
+          if (!e.shiftKey) deseleccionarTodo();
+          reg.seleccionado = true;
+        }
       }
     });
+    window.addEventListener('keyup', e => this.teclas.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => this.teclas.clear());
+  },
+
+  // Desplazamiento de cámara con teclado (se llama cada fotograma)
+  actualizarCamara(dt) {
+    const v = 40 / CAMARA.zoom * dt;
+    if (this.teclas.has('w') || this.teclas.has('arrowup')) CAMARA.mover(0, -v);
+    if (this.teclas.has('s') || this.teclas.has('arrowdown')) CAMARA.mover(0, v);
+    if (this.teclas.has('a') || this.teclas.has('arrowleft')) CAMARA.mover(-v, 0);
+    if (this.teclas.has('d') || this.teclas.has('arrowright')) CAMARA.mover(v, 0);
   },
 };
 
-function clicEnMapa(sx, sy, m, mayus) {
-  if (J.fase !== 'preparacion' && J.fase !== 'combate') return;
-
-  // Modo colocar tropa
-  if (J.colocando) {
-    intentarColocar(J.colocando, m.x, m.y);
-    if (J.oro < CONFIG.unidades[J.colocando].coste) J.colocando = null;
-    return;
+// Regimiento (aliado o enemigo) bajo el puntero: primero estandartes, luego soldados
+function regimientoEn(sx, sy, m, bando = null) {
+  for (const b of (J.banderas || [])) {
+    if ((bando === null || b.reg.bando === bando) && sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h) return b.reg;
   }
-
-  // Almenaras (solo en preparación)
-  if (J.fase === 'preparacion') {
-    const i = J.almenaras.findIndex(a => almenaraDisponible(a) && Math.hypot(a.cfg.x - m.x, a.cfg.y - m.y) < 0.8);
-    if (i >= 0) { alternarAlmenara(i); return; }
-  }
-
-  // ¿Ha pinchado sobre una tropa propia?
-  const u = unidadEnPantalla(sx, sy);
-  if (u) {
-    if (mayus) u.seleccionada = !u.seleccionada;
-    else { deseleccionarTodo(); u.seleccionada = true; }
-    return;
-  }
-
-  // Clic sobre el castillo: deseleccionar
-  if (distancia(m, J.castillo) < J.castillo.radio) { deseleccionarTodo(); return; }
-
-  // Clic en el suelo con tropas seleccionadas: moverlas
-  if (seleccionadas().length) ordenarMovimiento(m.x, m.y);
-}
-
-// Busca la tropa aliada cuyo dibujo esté bajo el puntero
-function unidadEnPantalla(sx, sy) {
-  let mejor = null, mejorD = Infinity;
-  for (const u of J.unidades) {
-    if (u.bando !== 'aliado' || !u.viva) continue;
-    const p = ISO.aPantalla(u.x, u.y);
-    const s = (u.datos.tamaño || 1) * ISO.escala;
-    const d = Math.hypot(sx - p.x, sy - (p.y - 13 * s));
-    if (d < 16 * s && d < mejorD) { mejor = u; mejorD = d; }
+  let mejor = null, mejorD = 0.9;
+  for (const r of J.regimientos) {
+    if (bando !== null && r.bando !== bando) continue;
+    for (const s of r.soldados) {
+      const d = Math.hypot(s.x - m.x, s.y - m.y) - s.datos.radio;
+      if (d < mejorD) { mejorD = d; mejor = r; }
+    }
   }
   return mejor;
 }
 
-function seleccionarEnCaja(caja, mayus) {
+function clicIzquierdo(sx, sy, m, añadir) {
+  if (J.fase === 'victoria' || J.fase === 'derrota') return;
+  const reg = regimientoEn(sx, sy, m, 'aliado');
+  if (reg) {
+    if (!añadir) deseleccionarTodo();
+    reg.seleccionado = añadir ? !reg.seleccionado : true;
+    return;
+  }
+  // Campamentos aliados (almenaras)
+  if (J.fase === 'preparacion') {
+    const k = MAPA.campamentos.find(k => Math.hypot(k.x - m.x, k.y - m.y) < 3);
+    if (k) { alternarAlmenara(k); return; }
+  }
+  // En táctil no hay botón derecho: tocar el suelo con algo seleccionado = mover
+  if (ENTRADA.tactil && seleccionados().length) { clicDerecho(sx, sy, m); return; }
+  deseleccionarTodo();
+}
+
+function clicDerecho(sx, sy, m) {
+  const sel = seleccionados();
+  if (!sel.length) return;
+  const enemigo = regimientoEn(sx, sy, m, 'enemigo');
+  if (enemigo) {
+    sel.forEach(r => ordenarAtacar(r, enemigo));
+    return;
+  }
+  if (sel.length === 1) { ordenarMover(sel[0], m.x, m.y); return; }
+  // Varios regimientos: si es muralla, cada uno guarnece un tramo; si no, en línea
+  const celda = MAPA.celda(m.x, m.y);
+  if (celda >= 0 && MAPA.esMuro(MAPA.tipo[celda])) {
+    sel.forEach(r => ordenarMover(r, m.x, m.y));
+    return;
+  }
+  const c = sel.reduce((acc, r) => { const k = r.centro(); return { x: acc.x + k.x / sel.length, y: acc.y + k.y / sel.length }; }, { x: 0, y: 0 });
+  const ang = Math.atan2(m.y - c.y, m.x - c.x);
+  const ancho = sel.reduce((s, r) => s + Math.ceil(r.vivos / r.datos.filas) * separacion(r.datos) + 1, 0);
+  const px = -Math.sin(ang), py = Math.cos(ang);
+  ordenarLinea(sel, { x: m.x - px * ancho / 2, y: m.y - py * ancho / 2 }, { x: m.x + px * ancho / 2, y: m.y + py * ancho / 2 });
+}
+
+function seleccionarEnCaja(caja, añadir) {
   const x1 = Math.min(caja.x1, caja.x2), x2 = Math.max(caja.x1, caja.x2);
   const y1 = Math.min(caja.y1, caja.y2), y2 = Math.max(caja.y1, caja.y2);
-  if (!mayus) deseleccionarTodo();
-  for (const u of J.unidades) {
-    if (u.bando !== 'aliado' || !u.viva) continue;
-    const p = ISO.aPantalla(u.x, u.y);
-    const cy = p.y - 10 * ISO.escala;
-    if (p.x >= x1 && p.x <= x2 && cy >= y1 && cy <= y2) u.seleccionada = true;
+  if (!añadir) deseleccionarTodo();
+  for (const r of J.regimientos) {
+    if (r.bando !== 'aliado') continue;
+    if (r.soldados.some(s => { const p = CAMARA.aPantalla(s.x, s.y); return p.x >= x1 && p.x <= x2 && p.y >= y1 && p.y <= y2; })) {
+      r.seleccionado = true;
+    }
   }
 }

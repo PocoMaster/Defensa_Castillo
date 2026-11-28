@@ -1,159 +1,153 @@
 /* ==================================================================
-   ESTILO.CSS — Aspecto de la interfaz (estilo "dibujos animados":
-   bordes gruesos, esquinas redondeadas, colores planos).
+   ESTILO.CSS — Interfaz estilo dibujos animados / pergamino
    ================================================================== */
 
 :root {
   --contorno: #2b2b2b;
   --papel: #fff6e0;
-  --papel-oscuro: #f0dfb6;
   --azul: #3b7dd8;
+  --verde: #3aa655;
   --rojo: #d64541;
   --oro: #ffd23f;
-  --alto-panel: 132px;
 }
 
 * { box-sizing: border-box; }
 
 html, body {
-  margin: 0;
-  height: 100%;
-  overflow: hidden;
-  background: #a9dcf7;
+  margin: 0; height: 100%; overflow: hidden;
+  background: #5f8f3e;
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   color: var(--contorno);
-  user-select: none;
-  -webkit-user-select: none;
+  user-select: none; -webkit-user-select: none;
   touch-action: none;
 }
 
 #lienzo { position: fixed; inset: 0; display: block; }
 
 button {
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  border: 2px solid var(--contorno);
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 3px 0 var(--contorno);
-  transition: transform 0.05s;
+  font: inherit; color: inherit; cursor: pointer;
+  border: 2px solid var(--contorno); border-radius: 10px;
+  background: #fff; box-shadow: 0 3px 0 var(--contorno);
 }
 button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--contorno); }
+button:disabled { opacity: 0.55; cursor: default; }
 
-/* ---------- Barra superior ---------- */
-#barra-superior {
-  position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
-  display: flex; gap: 10px; align-items: center;
-  padding: 6px 12px;
+.caja-papel {
   background: var(--papel);
   border: 3px solid var(--contorno);
   border-radius: 14px;
   box-shadow: 0 4px 0 var(--contorno);
-  font-weight: bold;
-  white-space: nowrap;
+}
+
+/* ---------- Barra superior ---------- */
+#barra-superior {
+  position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 14px; align-items: center;
+  padding: 6px 12px;
+  background: var(--papel); border: 3px solid var(--contorno); border-radius: 14px; box-shadow: 0 4px 0 var(--contorno);
+  font-weight: bold; white-space: nowrap;
 }
 .bloque { display: flex; align-items: center; gap: 6px; }
 .icono { font-size: 20px; }
-.barra {
-  width: 140px; height: 14px;
-  border: 2px solid var(--contorno); border-radius: 8px;
-  background: #555; overflow: hidden;
+.barra { width: 140px; height: 14px; border: 2px solid var(--contorno); border-radius: 8px; background: #555; overflow: hidden; }
+#vida-torreon { height: 100%; width: 100%; background: #5ad15a; transition: width 0.2s; }
+#puertas span {
+  display: inline-block; width: 20px; text-align: center; margin: 0 1px;
+  border: 2px solid var(--contorno); border-radius: 5px; background: #a3e08a; font-size: 12px;
 }
-#vida-castillo { height: 100%; width: 100%; background: #5ad15a; transition: width 0.2s; }
+#puertas span.dañada { background: #f0c23b; }
+#puertas span.rota { background: var(--rojo); color: #fff; }
 .botones button { padding: 2px 10px; min-width: 40px; }
 
-/* ---------- Panel inferior ---------- */
-#panel-inferior {
-  position: fixed; left: 8px; right: 8px; bottom: 8px;
-  height: var(--alto-panel);
-  display: flex; gap: 10px; align-items: stretch;
-  padding: 8px 10px;
-  background: var(--papel);
-  border: 3px solid var(--contorno);
-  border-radius: 16px;
-  box-shadow: 0 4px 0 var(--contorno);
-  overflow-x: auto; overflow-y: hidden;
+#estado {
+  position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+  padding: 3px 12px; border-radius: 10px;
+  background: rgba(43,43,43,0.75); color: #fff; font-weight: bold; font-size: 14px;
+  white-space: nowrap;
 }
-#panel-inferior:empty { display: none; }
-.seccion { display: flex; flex-direction: column; gap: 4px; min-width: max-content; }
-.seccion h3 { margin: 0; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; opacity: 0.7; }
-.fila { display: flex; gap: 6px; }
-.columna { display: flex; flex-direction: column; gap: 4px; }
+#estado:empty { display: none; }
 
-.carta {
+/* ---------- Tarjetas de regimientos ---------- */
+#tarjetas {
+  position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%);
+  display: flex; gap: 6px; max-width: calc(100% - 16px); overflow-x: auto;
+  padding: 6px;
+  background: var(--papel); border: 3px solid var(--contorno); border-radius: 14px; box-shadow: 0 4px 0 var(--contorno);
+}
+#tarjetas:empty { display: none; }
+.tarjeta-reg {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  width: 78px; height: 92px; padding: 4px;
-  background: #fff;
+  width: 74px; min-width: 74px; height: 86px; padding: 3px;
+  background: #dfe9fb;
 }
-.carta.activa { background: var(--oro); }
-.icono-grande { font-size: 28px; line-height: 1.1; }
-.carta .nombre { font-weight: bold; font-size: 13px; }
-.carta .coste { font-size: 12px; }
+.tarjeta-reg.refuerzo { background: #dcf3df; }
+.tarjeta-reg.activa { background: var(--oro); }
+.icono-grande { font-size: 24px; line-height: 1.1; }
+.tarjeta-reg .nombre { font-size: 11px; font-weight: bold; }
+.tarjeta-reg .efectivos { font-size: 12px; }
+.barra-mini { width: 90%; height: 5px; background: #555; border-radius: 3px; overflow: hidden; display: block; }
+.barra-mini span { display: block; height: 100%; }
 
-.almenara {
-  display: flex; flex-direction: column; align-items: flex-start;
-  padding: 3px 8px; text-align: left; font-size: 13px;
-  background: #eee;
+/* ---------- Panel de preparación ---------- */
+#panel-preparacion {
+  position: fixed; top: 96px; right: 10px; width: 290px; max-height: calc(100% - 210px); overflow-y: auto;
+  display: none; flex-direction: column; gap: 8px;
+  padding: 10px 12px;
+  background: var(--papel); border: 3px solid var(--contorno); border-radius: 14px; box-shadow: 0 4px 0 var(--contorno);
 }
-.almenara small { font-size: 11px; opacity: 0.8; }
+#panel-preparacion.visible { display: flex; }
+#panel-preparacion h3 { margin: 0; }
+#panel-preparacion h4 { margin: 0 0 4px; font-size: 14px; }
+.bloque-panel { font-size: 14px; line-height: 1.5; }
+.columna { display: flex; flex-direction: column; gap: 5px; }
+.almenara { display: flex; flex-direction: column; align-items: flex-start; padding: 4px 8px; text-align: left; font-size: 13px; background: #eee; }
+.almenara small { font-size: 11px; opacity: 0.85; }
 .almenara.encendida { background: #ffb347; }
-
-.sin-oro { opacity: 0.45; }
-
-.previa { font-size: 14px; line-height: 1.5; }
-.tenue { opacity: 0.6; }
-
-.acciones { margin-left: auto; justify-content: center; align-items: flex-end; }
-.seleccion { display: flex; gap: 6px; align-items: center; font-weight: bold; }
-.seleccion button { padding: 2px 8px; }
-.ayuda { font-size: 13px; max-width: 260px; text-align: right; }
-.ayuda button { margin-top: 4px; padding: 2px 8px; }
+.almenara.usada { background: #ddd; }
+.tenue { opacity: 0.65; }
 
 .boton-grande {
-  font-size: 18px; font-weight: bold;
-  padding: 10px 20px;
-  background: var(--rojo); color: #fff;
-  border-width: 3px;
+  font-size: 17px; font-weight: bold; padding: 10px 18px;
+  background: var(--rojo); color: #fff; border-width: 3px;
 }
 
-/* ---------- Mensajes y pantallas ---------- */
+/* ---------- Avisos y pantallas ---------- */
+#aviso-pausa {
+  position: fixed; top: 90px; left: 50%; transform: translateX(-50%);
+  padding: 4px 14px; border-radius: 10px; background: var(--oro);
+  border: 2px solid var(--contorno); font-weight: bold;
+  display: none;
+}
+#aviso-pausa.visible { display: block; }
+
 #mensaje {
-  position: fixed; top: 70px; left: 50%; transform: translate(-50%, -10px);
-  padding: 8px 18px;
-  background: var(--papel);
-  border: 3px solid var(--contorno); border-radius: 12px;
-  box-shadow: 0 4px 0 var(--contorno);
-  font-weight: bold; font-size: 18px;
-  opacity: 0; pointer-events: none;
-  transition: opacity 0.25s, transform 0.25s;
+  position: fixed; top: 35%; left: 50%; transform: translate(-50%, -10px);
+  padding: 10px 22px; max-width: 90%; text-align: center;
+  background: var(--papel); border: 3px solid var(--contorno); border-radius: 14px; box-shadow: 0 4px 0 var(--contorno);
+  font-weight: bold; font-size: 20px;
+  opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s;
 }
 #mensaje.visible { opacity: 1; transform: translate(-50%, 0); }
 
 #pantalla {
-  position: fixed; inset: 0;
-  display: none; align-items: center; justify-content: center;
-  background: rgba(30, 40, 60, 0.45);
+  position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+  background: rgba(30, 40, 30, 0.5);
 }
 #pantalla.visible { display: flex; }
 .tarjeta {
-  max-width: 560px; margin: 16px; padding: 20px 26px;
-  background: var(--papel);
-  border: 4px solid var(--contorno); border-radius: 20px;
-  box-shadow: 0 6px 0 var(--contorno);
+  max-width: 600px; max-height: calc(100% - 32px); overflow-y: auto; margin: 16px; padding: 20px 26px;
+  background: var(--papel); border: 4px solid var(--contorno); border-radius: 20px; box-shadow: 0 6px 0 var(--contorno);
   text-align: center;
 }
 .tarjeta h1 { margin: 0 0 8px; }
-.tarjeta ul { text-align: left; padding-left: 20px; line-height: 1.45; }
+.tarjeta ul { text-align: left; padding-left: 20px; line-height: 1.45; font-size: 15px; }
 .tarjeta li { margin-bottom: 6px; }
 
-/* ---------- Móvil ---------- */
 @media (max-width: 760px) {
-  :root { --alto-panel: 118px; }
-  #barra-superior { gap: 6px; padding: 4px 8px; font-size: 13px; }
-  .barra { width: 70px; }
-  .icono { font-size: 16px; }
-  .carta { width: 62px; height: 80px; }
-  .icono-grande { font-size: 22px; }
-  .boton-grande { font-size: 15px; padding: 8px 12px; }
+  #barra-superior { gap: 6px; padding: 4px 8px; font-size: 12px; }
+  .barra { width: 60px; }
+  #estado { font-size: 12px; top: 50px; }
+  #panel-preparacion { top: auto; bottom: 112px; right: 8px; left: 8px; width: auto; max-height: 45%; }
+  .tarjeta-reg { width: 60px; min-width: 60px; height: 74px; }
+  .icono-grande { font-size: 20px; }
 }

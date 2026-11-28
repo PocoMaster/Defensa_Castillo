@@ -2,23 +2,19 @@
 //  UTILIDADES.JS — Funciones pequeñas que se usan en todas partes.
 // =====================================================================
 
-// Distancia entre dos objetos que tengan .x e .y (como math.dist en Python)
 function distancia(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-// Mantiene un valor entre un mínimo y un máximo
 function limitar(valor, minimo, maximo) {
   return Math.max(minimo, Math.min(maximo, valor));
 }
 
-// Número aleatorio entre a y b (como random.uniform en Python)
 function aleatorioEntre(a, b) {
   return a + Math.random() * (b - a);
 }
 
-// Generador aleatorio con semilla: siempre da la misma secuencia para la
-// misma semilla (así el mapa sale igual cada vez). Como random.seed().
+// Generador aleatorio con semilla (como random.seed en Python)
 function crearAleatorio(semilla) {
   let s = semilla >>> 0;
   return function () {
@@ -30,16 +26,52 @@ function crearAleatorio(semilla) {
   };
 }
 
-// Devuelve el elemento de la lista más cercano a "punto" dentro de distanciaMax
-function masCercano(lista, punto, distanciaMax = Infinity) {
-  let mejor = null;
-  let mejorDist = distanciaMax;
-  for (const elemento of lista) {
-    const d = distancia(elemento, punto);
-    if (d <= mejorDist) {
-      mejor = elemento;
-      mejorDist = d;
-    }
-  }
-  return mejor;
+// Diferencia entre dos ángulos en el rango -PI..PI
+function difAngulo(a, b) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
 }
+
+// ---------------------------------------------------------------
+//  Rejilla espacial: divide el mapa en celdas para encontrar rápido
+//  a los soldados cercanos (sin comparar todos contra todos).
+// ---------------------------------------------------------------
+const REJILLA = {
+  tam: 3,
+  celdas: new Map(),
+
+  reconstruir(soldados) {
+    this.celdas.clear();
+    for (const s of soldados) {
+      const k = Math.floor(s.x / this.tam) + Math.floor(s.y / this.tam) * 1000;
+      let lista = this.celdas.get(k);
+      if (!lista) { lista = []; this.celdas.set(k, lista); }
+      lista.push(s);
+    }
+  },
+
+  // Llama a fn(soldado) para cada soldado a menos de "radio" de (x, y)
+  cerca(x, y, radio, fn) {
+    const x0 = Math.floor((x - radio) / this.tam), x1 = Math.floor((x + radio) / this.tam);
+    const y0 = Math.floor((y - radio) / this.tam), y1 = Math.floor((y + radio) / this.tam);
+    for (let gy = y0; gy <= y1; gy++) {
+      for (let gx = x0; gx <= x1; gx++) {
+        const lista = this.celdas.get(gx + gy * 1000);
+        if (lista) for (const s of lista) fn(s);
+      }
+    }
+  },
+
+  // El soldado más cercano que cumpla la condición
+  masCercano(x, y, radio, condicion) {
+    let mejor = null, mejorD = radio;
+    this.cerca(x, y, radio, s => {
+      if (!condicion(s)) return;
+      const d = Math.hypot(s.x - x, s.y - y);
+      if (d < mejorD) { mejor = s; mejorD = d; }
+    });
+    return mejor;
+  },
+};

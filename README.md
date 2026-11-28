@@ -1,50 +1,56 @@
 # 🏰 Defensa del Castillo
 
-Juego de defensa de castillo en vista isométrica, con gráficos sencillos de dibujos animados, pensado para jugar en el navegador y compartirlo con amigos con un simple enlace.
-
-Inspirado en *Aldmark Calls for Aid*: sin economía ni construcción de base, todo gira en torno a **dónde colocas tus tropas**, **cuándo pides refuerzos** y **cómo reaccionas durante la batalla**.
+Clon casero de **Aldmark Calls for Aid**: defiendes un castillo amurallado en el centro del mapa contra asaltos con escalas y arietes. Vista cenital, gráficos sencillos de dibujos animados y regimientos al estilo Total War. Se juega en el navegador y se comparte con un enlace.
 
 ## ▶️ Jugar
 
-- **Online:** https://pocomaster.github.io/Defensa_Castillo/ (GitHub Pages; se activa en *Settings → Pages → Deploy from a branch → main / root*)
-- **En local:** descarga el repositorio y haz **doble clic en `index.html`**. No necesita instalar nada ni servidor.
+- **Online:** https://pocomaster.github.io/Defensa_Castillo/ (hay que activar GitHub Pages en *Settings → Pages → Deploy from a branch → main / (root)*)
+- **En local:** descarga el repositorio y haz **doble clic en `index.html`**. No hace falta instalar nada.
 
 ## 🎮 Cómo se juega
 
-1. **Preparación:** compra tropas en el panel inferior y colócalas en la zona clara alrededor del castillo. Puedes recolocarlas libremente (selecciónalas y haz clic en el suelo).
-2. **Almenaras:** paga por encender una almenara y, durante la oleada, llegarán refuerzos temporales. Los más fuertes tardan más en llegar.
-3. **Oleada:** el enemigo ataca en tiempo real. Selecciona tropas y muévelas para tapar huecos.
-4. Sobrevive a las 10 oleadas.
+1. **Preparación:** coloca tus regimientos en las murallas o en campo abierto. Los exploradores te dicen por qué lados vendrá el enemigo y con qué tropas.
+2. **Almenaras:** enciende la de un campamento aliado del mapa. Sus tropas llegarán durante la ronda; cuanto más lejos está el campamento, más tardan.
+3. **Asalto:** el enemigo forma frente a las murallas y ataca. Apoya escalas para subir al adarve y lleva arietes contra las puertas. Tus soldados cuerpo a cuerpo tiran abajo las escalas que nadie está usando.
+4. Si cae el **torreón central**, pierdes. Resiste los 5 asaltos para ganar.
 
 | Acción | Control |
 |---|---|
-| Seleccionar tropa | Clic izquierdo (Mayús = añadir) |
-| Seleccionar varias | Arrastrar un recuadro / tecla **Q** = todas |
-| Mover | Clic en el suelo con tropas seleccionadas, o clic derecho |
-| Pausa | **Espacio** |
-| Cancelar / deseleccionar | **Esc** |
-| Vender (solo en preparación) | **Supr** |
+| Seleccionar regimiento | Clic izquierdo (en sus soldados, su estandarte o su tarjeta) · Mayús/Ctrl = añadir |
+| Seleccionar varios | Arrastrar un recuadro · **Q** = todos · **1-9** = por número |
+| Mover | Clic derecho en el suelo |
+| Guarnecer la muralla | Clic derecho en la muralla |
+| Atacar | Clic derecho sobre un regimiento enemigo |
+| Formar en línea | Arrastrar con el botón derecho |
+| Pausa (con órdenes) | **Espacio** |
+| Cámara | **WASD**/flechas, botón central o Alt+arrastrar · **rueda** = zoom · **C** = centrar |
+| Táctil | Tocar = seleccionar · tocar el suelo con algo seleccionado = mover · arrastrar = cámara |
 
 ## 🛠️ Tecnología
 
-JavaScript puro + Canvas 2D. Sin motores, sin librerías, sin paso de compilación. Todo el juego pesa unos 80 KB.
+JavaScript puro con Canvas 2D: sin motores, sin librerías y sin paso de compilación.
 
 ```
-index.html          Página del juego
-css/estilo.css      Aspecto de la interfaz
-js/config.js        ⭐ TODOS los números del juego (tropas, enemigos, oleadas, almenaras)
-js/juego.js         Reglas: fases, oleadas, combate, IA de las tropas
-js/dibujo.js        Cómo se dibuja cada cosa (estilo dibujos animados)
-js/mapa.js          Terreno, caminos y decoración
-js/entidades.js     Clases Unidad y Proyectil
-js/iso.js           Conversión mundo <-> pantalla isométrica
-js/ui.js            Barra superior, panel inferior y pantallas
-js/entrada.js       Ratón, táctil y teclado
-js/principal.js     Arranque y bucle principal
-docs/               Documentación del proyecto
+index.html           Página del juego
+css/estilo.css       Aspecto de la interfaz
+js/config.js         ⭐ TODOS los números: tropas, rondas, almenaras, castillo
+js/mapa.js           Rejilla del mundo, castillo, puertas, escalas, campamentos
+js/caminos.js        Búsqueda de caminos (campos de flujo)
+js/regimientos.js    Soldados, regimientos, formaciones y órdenes
+js/combate.js        Lo que hace cada soldado: moverse, pelear, disparar, subir escalas
+js/ia.js             Decisiones de los regimientos (asalto enemigo, defensa aliada)
+js/juego.js          Estado de la partida, rondas, almenaras y bucle de simulación
+js/camara.js         Vista cenital: desplazamiento y zoom
+js/dibujo.js         Todo lo visual
+js/ui.js             Barra superior, tarjetas, panel de preparación, pantallas
+js/entrada.js        Ratón, táctil y teclado
+js/principal.js      Arranque y bucle principal
+docs/                Documentación del proyecto
 ```
+
+La primera versión (isométrica y por oleadas) está guardada en la rama `v0.1-isometrico`.
 
 ## 📚 Documentación
 
-- [Documento de diseño](docs/DISENO.md): concepto, mecánicas, unidades y hoja de ruta.
+- [Documento de diseño](docs/DISENO.md): análisis de Aldmark, mecánicas del clon y hoja de ruta.
 - [Guía para modificar el juego viniendo de Python](docs/GUIA_PYTHON_A_JS.md).

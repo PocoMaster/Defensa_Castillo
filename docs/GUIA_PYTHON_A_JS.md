@@ -8,35 +8,43 @@
 4. Si algo falla, pulsa **F12** y mira la pestaña **Consola**: ahí aparecen los errores con el archivo y la línea, como un *traceback* de Python.
 5. Cuando te guste, súbelo con `git add . && git commit -m "mensaje" && git push`. GitHub Pages lo publica solo en uno o dos minutos.
 
-> Truco: en la consola (F12) puedes escribir código mientras juegas. Por ejemplo `J.oro = 9999` te da oro, o `J.oleada = 8` te salta a la oleada 9 en la siguiente preparación.
+> Truco: en la consola (F12) puedes escribir código mientras juegas, por ejemplo `J.velocidad = 3` para ir más rápido (más trucos al final de esta guía).
 
 ## 2. Lo más habitual: tocar `js/config.js`
 
 Casi todo el equilibrio del juego está ahí, con comentarios. Algunos ejemplos:
 
 ```js
-// Arqueros más baratos y con más alcance
-arquero: { nombre: 'Arquero', icono: '🏹', coste: 20, ..., alcance: 5.5, ... },
+// Arqueros con más alcance
+arqueros: { ..., alcance: 16, ... },
 
-// Castillo más duro
-castillo: { ..., vida: 2000, ... },
+// Torreón más duro
+castillo: { ..., vidaTorreon: 6000, ... },
 
-// Añadir un grupo de jinetes a la oleada 3
-{ tipo: 'jinete', cantidad: 5, entrada: 'norte', inicio: 12, intervalo: 1 },
+// Empezar con más tropas
+ejercitoInicial: ['infanteria', 'infanteria', 'lanceros', 'arqueros', 'arqueros', 'caballeria', 'ballesteros'],
+
+// Añadir un regimiento con escalas a la ronda 2 por el sur
+{ tipo: 'infanteria', rol: 'escala', lado: 'sur', escalas: 3 },
 ```
 
-### Añadir una oleada nueva
+### Añadir una ronda nueva
 
-Copia uno de los bloques `{ grupos: [ ... ] },` de la lista `oleadas` y pégalo al final. El juego cuenta las oleadas solo, no hay que cambiar nada más.
+Copia uno de los bloques `{ regimientos: [ ... ] },` de la lista `rondas` y pégalo al final. Cada regimiento lleva `tipo` (de la lista `tropas`), `rol` (`escala`, `ariete`, `apoyo`, `asalto`, `jinetes`) y `lado` (`norte`, `sur`, `este`, `oeste`). El juego cuenta las rondas solo.
 
-### Añadir una almenara nueva
+### Añadir un campamento aliado
 
-Copia una entrada de `almenaras`, cambia el nombre, la posición (`x`, `y`) dentro del mapa de 18×18, los refuerzos y el retraso.
+Añade una entrada a `almenaras.plantillas` con un nombre y su lista de tropas. Cada partida elige 4 al azar (`numeroCampamentos`).
 
 ### Añadir un tipo de tropa nuevo
 
-1. Copia una tropa en `unidades` con otra clave, por ejemplo `ballestero: { ... }`. Aparece sola en la tienda.
-2. Para su aspecto, pon en `dibujo` un estilo que ya exista (`'arquero'`, `'soldado'`…) o crea uno nuevo añadiendo un `case 'ballestero':` en la función `dibujarPersona` de `js/dibujo.js`.
+1. Copia una tropa en `tropas` con otra clave, por ejemplo `piqueros: { ... }`.
+2. Para su aspecto, pon en `arma` uno que ya exista (`'espada'`, `'lanza'`, `'arco'`, `'ballesta'`) o añade uno nuevo en la función `dibujarSoldado` de `js/dibujo.js`.
+3. Úsala en `ejercitoInicial`, en un campamento o en una ronda enemiga.
+
+### Otro mapa
+
+Cambia `mapa.semilla`: los bosques y los campamentos salen distintos.
 
 ## 3. Chuleta Python → JavaScript
 
@@ -87,7 +95,11 @@ while True:            ->  function bucle() { ... requestAnimationFrame(bucle) }
     dibujar()          ->  principal.js: dibujar()
 ```
 
-- **Estado de la partida:** el objeto global `J` de `juego.js` (oro, fase, unidades…).
-- **Coordenadas:** la lógica usa casillas del mundo (`x`, `y`); `iso.js` las convierte a píxeles isométricos solo para dibujar.
-- **IA de las tropas:** funciones `actualizarAliado` y `actualizarEnemigo` en `juego.js`.
-- **Aspecto:** `dibujo.js`. Cada tropa son unas cuantas elipses y líneas; cambiar un color en `COLORES` cambia todo el juego.
+- **Estado de la partida:** el objeto global `J` de `juego.js` (ronda, regimientos, proyectiles…).
+- **El mundo:** una rejilla de casillas (`mapa.js`). Cada casilla tiene un tipo (`T.HIERBA`, `T.MURO`, `T.PUERTA`…).
+- **Regimientos y soldados:** clases `Regimiento` y `Soldado` en `regimientos.js`. Cada soldado tiene un `hueco` en la formación.
+- **Comportamiento:** `ia.js` decide qué hace cada regimiento (cada 0,4 s) y `combate.js` qué hace cada soldado (cada fotograma).
+- **Caminos:** `caminos.js` calcula un "campo de flujo": la distancia de cada casilla al destino. El soldado solo va a la casilla vecina con menor distancia.
+- **Aspecto:** `dibujo.js`. Cambiar un color en `COLORES` cambia todo el juego.
+
+> Truco en la consola (F12): `J.ronda = 3` salta a la ronda 4 en la siguiente preparación; `MAPA.torreon.vida = 99999` hace el torreón casi invencible para probar.

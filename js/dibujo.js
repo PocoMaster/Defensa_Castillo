@@ -1,463 +1,370 @@
 // =====================================================================
-//  DIBUJO.JS — Todo lo visual: tropas, castillo, árboles, flechas...
+//  DIBUJO.JS — Todo lo visual, visto desde arriba.
 //
-//  Se dibuja con formas simples (círculos, líneas, polígonos) y un
-//  contorno oscuro grueso para conseguir el estilo "dibujos animados".
-//  No se usan imágenes, así que el juego pesa muy poco.
-//
-//  Todas las funciones reciben "ctx" (el pincel del lienzo) y trabajan
-//  en píxeles base (ISO.aBase); el zoom lo aplica el lienzo.
+//  Estilo dibujos animados: formas simples, colores planos y contorno
+//  oscuro. Sin imágenes: todo se dibuja con círculos y líneas, así el
+//  juego pesa casi nada. Se dibuja en unidades del MUNDO (casillas):
+//  el lienzo ya tiene aplicado el zoom de la cámara.
 // =====================================================================
 
 const COLORES = {
   contorno: '#2b2b2b',
-  piel: '#f2c79b',
-  aliado: '#3b7dd8', aliadoOscuro: '#2a5ca3',
-  refuerzo: '#3aa655', refuerzoOscuro: '#277a3c',
-  enemigo: '#d64541', enemigoOscuro: '#9e2f2c',
+  aliado: '#3b7dd8', aliadoOscuro: '#24508f',
+  refuerzo: '#3aa655', refuerzoOscuro: '#22703a',
+  enemigo: '#d64541', enemigoOscuro: '#8f2a27',
   metal: '#c9ced6', madera: '#8b5a2b', maderaOscura: '#5b3a1e',
-  caballo: '#9a6b3f', caballoOscuro: '#6e4a2a',
-  oro: '#ffd23f',
+  caballo: '#9a6b3f', oro: '#ffd23f', seleccion: '#ffe14d',
 };
 
-// ---------- Formas básicas ----------
+function colorDe(reg) {
+  if (reg.bando === 'enemigo') return [COLORES.enemigo, COLORES.enemigoOscuro];
+  if (reg.refuerzo) return [COLORES.refuerzo, COLORES.refuerzoOscuro];
+  return [COLORES.aliado, COLORES.aliadoOscuro];
+}
 
-function elipse(ctx, x, y, rx, ry, relleno, borde, grosor = 1.5) {
+function circulo(ctx, x, y, r, relleno, borde, grosor) {
   ctx.beginPath();
-  ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2);
+  ctx.arc(x, y, r, 0, Math.PI * 2);
   if (relleno) { ctx.fillStyle = relleno; ctx.fill(); }
   if (borde) { ctx.strokeStyle = borde; ctx.lineWidth = grosor; ctx.stroke(); }
 }
 
-function poligono(ctx, puntos, relleno, borde, grosor = 1.5) {
+function linea(ctx, x1, y1, x2, y2, color, grosor) {
   ctx.beginPath();
-  ctx.moveTo(puntos[0].x, puntos[0].y);
-  for (let i = 1; i < puntos.length; i++) ctx.lineTo(puntos[i].x, puntos[i].y);
-  ctx.closePath();
-  if (relleno) { ctx.fillStyle = relleno; ctx.fill(); }
-  if (borde) { ctx.strokeStyle = borde; ctx.lineWidth = grosor; ctx.lineJoin = 'round'; ctx.stroke(); }
-}
-
-function linea(ctx, x1, y1, x2, y2, color, grosor = 2) {
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = grosor;
-  ctx.lineCap = 'round';
+  ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color; ctx.lineWidth = grosor; ctx.lineCap = 'round';
   ctx.stroke();
 }
 
-// Círculo "tumbado" sobre el suelo (se ve como elipse en isométrico)
-function circuloSuelo(ctx, cx, cy, radio, relleno, borde, grosor = 2, discontinuo = false) {
-  const puntos = [];
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2;
-    puntos.push(ISO.aBase(cx + Math.cos(a) * radio, cy + Math.sin(a) * radio));
+// ---------- Escenario ----------
+
+function dibujarTerreno(ctx) {
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(MAPA.capa, 0, 0, MAPA.W, MAPA.H);
+}
+
+function dibujarRestos(ctx) {
+  // Flechas clavadas en el suelo
+  ctx.strokeStyle = 'rgba(60,40,25,0.7)';
+  ctx.lineWidth = 0.05;
+  ctx.beginPath();
+  for (const f of J.flechasClavadas) {
+    ctx.moveTo(f.x, f.y);
+    ctx.lineTo(f.x - Math.cos(f.ang) * 0.3, f.y - Math.sin(f.ang) * 0.3);
   }
-  if (discontinuo) ctx.setLineDash([8, 6]);
-  poligono(ctx, puntos, relleno, borde, grosor);
-  ctx.setLineDash([]);
-}
-
-function dibujarBarraVida(ctx, x, y, ancho, fraccion) {
-  fraccion = limitar(fraccion, 0, 1);
-  ctx.fillStyle = COLORES.contorno;
-  ctx.fillRect(x - ancho / 2 - 1, y - 1, ancho + 2, 6);
-  ctx.fillStyle = fraccion > 0.5 ? '#5ad15a' : fraccion > 0.25 ? '#f0c23b' : '#e5533d';
-  ctx.fillRect(x - ancho / 2, y, ancho * fraccion, 4);
-}
-
-// ---------- Tropas ----------
-
-function coloresDe(u) {
-  if (u.bando === 'enemigo') return [COLORES.enemigo, COLORES.enemigoOscuro];
-  if (u.temporal) return [COLORES.refuerzo, COLORES.refuerzoOscuro];
-  return [COLORES.aliado, COLORES.aliadoOscuro];
-}
-
-function dibujarUnidad(ctx, u, t) {
-  const p = ISO.aBase(u.x, u.y);
-  const d = u.datos;
-  const s = d.tamaño || 1;
-  const montado = !!d.montado;
-
-  // Sombra y anillo de selección
-  elipse(ctx, p.x, p.y, (montado ? 13 : 9) * s, (montado ? 6 : 4.5) * s, 'rgba(0,0,0,0.25)');
-  if (u.seleccionada) elipse(ctx, p.x, p.y, (montado ? 16 : 12) * s, (montado ? 8 : 6) * s, null, '#ffe14d', 2.5);
-
-  // Animaciones: rebote al andar y embestida al atacar
-  const rebote = u.moviendose ? Math.abs(Math.sin(t * 10 + u.fase)) * 2.5 : 0;
-  const embestida = u.animAtaque > 0 ? Math.sin((u.animAtaque / 0.25) * Math.PI) * 4 : 0;
-  const dir = u.mira;
-  const x = p.x + dir * embestida;
-  const y = p.y - rebote;
-  const [color, oscuro] = coloresDe(u);
-
-  if (d.dibujo === 'ariete') {
-    dibujarAriete(ctx, x, y, s, dir, oscuro);
-  } else {
-    let yPersona = y;
-    if (montado) {
-      dibujarCaballo(ctx, x, y, s, dir, t, u.moviendose);
-      yPersona = y - 11 * s;
+  ctx.stroke();
+  // Caídos en combate
+  for (const c of J.cadaveres) {
+    const color = c.bando === 'enemigo' ? '#b56a63' : c.refuerzo ? '#79a983' : '#7d9cc9';
+    if (c.ariete) {
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.ang);
+      ctx.fillStyle = '#4a3a2c'; ctx.fillRect(-1.1, -0.6, 2.2, 1.2); ctx.restore();
+      continue;
     }
-    dibujarPersona(ctx, x, yPersona, s, dir, color, oscuro, d.dibujo, montado);
-  }
-
-  // Destello blanco al recibir un golpe
-  if (u.golpeado > 0) elipse(ctx, x, y - (montado ? 20 : 13) * s, 9 * s, 11 * s, 'rgba(255,255,255,0.55)');
-
-  if (u.vida < u.vidaMax || u.seleccionada) {
-    dibujarBarraVida(ctx, p.x, p.y - (montado ? 46 : 34) * s, 22 * Math.max(1, s * 0.8), u.vida / u.vidaMax);
+    if (c.montado) circulo(ctx, c.x - 0.3, c.y, 0.45, '#7b6a58', null);
+    circulo(ctx, c.x, c.y, 0.28, color, null);
   }
 }
 
-function dibujarPersona(ctx, x, y, s, dir, color, oscuro, estilo, montado) {
-  const C = COLORES.contorno;
-
-  // Piernas (los jinetes no las enseñan)
-  if (!montado) {
-    linea(ctx, x - 3 * s, y - 7 * s, x - 3 * s, y - 1 * s, C, 3 * s);
-    linea(ctx, x + 3 * s, y - 7 * s, x + 3 * s, y - 1 * s, C, 3 * s);
-  }
-
-  // Escudo detrás del brazo (solo algunos estilos)
-  if (estilo === 'soldado' || estilo === 'caballero') {
-    elipse(ctx, x + dir * 7 * s, y - 11 * s, 4.5 * s, 6 * s, oscuro, C);
-    elipse(ctx, x + dir * 7 * s, y - 11 * s, 1.5 * s, 1.5 * s, COLORES.metal, C, 1);
-  }
-
-  // Cuerpo, cinturón, cabeza y ojo
-  elipse(ctx, x, y - 11 * s, 7 * s, 7.5 * s, color, C);
-  linea(ctx, x - 6.5 * s, y - 8.5 * s, x + 6.5 * s, y - 8.5 * s, oscuro, 2 * s);
-  elipse(ctx, x, y - 21 * s, 5.5 * s, 5.5 * s, COLORES.piel, C);
-  elipse(ctx, x + dir * 2.3 * s, y - 21.5 * s, 0.9 * s, 1.3 * s, C);
-
-  switch (estilo) {
-    case 'soldado':
-      casco(ctx, x, y, s, COLORES.metal);
-      espada(ctx, x - dir * 6 * s, y - 11 * s, dir, s);
-      break;
-    case 'arquero':
-      capucha(ctx, x, y, s, dir, '#4f8a3a');
-      arco(ctx, x + dir * 5 * s, y - 13 * s, dir, s);
-      break;
-    case 'lancero':
-      casco(ctx, x, y, s, COLORES.metal);
-      lanza(ctx, x + dir * 6 * s, y, dir, s);
-      break;
-    case 'caballero':
-      casco(ctx, x, y, s, COLORES.metal);
-      elipse(ctx, x - dir * 1 * s, y - 29 * s, 2.5 * s, 3.5 * s, '#e5533d', C, 1); // penacho
-      lanza(ctx, x - dir * 5 * s, y + 4 * s, dir, s * 1.1);
-      break;
-    case 'bandido':
-      capucha(ctx, x, y, s, dir, oscuro);
-      linea(ctx, x + dir * 7 * s, y - 10 * s, x + dir * 10 * s, y - 17 * s, COLORES.metal, 2 * s); // daga
-      break;
-    case 'tirador':
-      capucha(ctx, x, y, s, dir, '#6b3d2a');
-      arco(ctx, x + dir * 5 * s, y - 13 * s, dir, s);
-      break;
-    case 'bruto':
-      // Calvo con garrote enorme
-      linea(ctx, x + dir * 6 * s, y - 9 * s, x + dir * 12 * s, y - 26 * s, COLORES.madera, 4 * s);
-      elipse(ctx, x + dir * 12 * s, y - 27 * s, 3.5 * s, 3.5 * s, COLORES.madera, C);
-      break;
-    case 'jinete':
-      capucha(ctx, x, y, s, dir, oscuro);
-      espada(ctx, x + dir * 6 * s, y - 11 * s, dir, s);
-      break;
-    case 'jefe':
-      // Corona y hacha
-      poligono(ctx, [
-        { x: x - 5 * s, y: y - 25 * s }, { x: x - 5 * s, y: y - 31 * s }, { x: x - 2.5 * s, y: y - 27.5 * s },
-        { x: x, y: y - 32 * s }, { x: x + 2.5 * s, y: y - 27.5 * s }, { x: x + 5 * s, y: y - 31 * s }, { x: x + 5 * s, y: y - 25 * s },
-      ], COLORES.oro, C, 1);
-      linea(ctx, x + dir * 7 * s, y - 4 * s, x + dir * 9 * s, y - 30 * s, COLORES.madera, 3 * s);
-      poligono(ctx, [
-        { x: x + dir * 9 * s, y: y - 30 * s }, { x: x + dir * 16 * s, y: y - 33 * s },
-        { x: x + dir * 15 * s, y: y - 22 * s }, { x: x + dir * 8.5 * s, y: y - 24 * s },
-      ], COLORES.metal, C, 1.5);
-      break;
+function dibujarPuertas(ctx) {
+  for (const p of MAPA.puertas) {
+    const [ax, ay, bx, by] = p.zona;
+    const vertical = p.lado === 'este' || p.lado === 'oeste';
+    if (p.rota) {
+      // Astillas en el suelo
+      ctx.fillStyle = '#6e4a2a';
+      for (let k = 0; k < 7; k++) {
+        const x = ax + ((k * 37) % 10) / 10 * (bx - ax), y = ay + ((k * 53) % 10) / 10 * (by - ay);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(k); ctx.fillRect(-0.4, -0.08, 0.8, 0.16); ctx.restore();
+      }
+      continue;
+    }
+    ctx.fillStyle = p.golpeado > 0 ? '#c9874a' : COLORES.madera;
+    ctx.fillRect(ax, ay, bx - ax, by - ay);
+    ctx.strokeStyle = COLORES.maderaOscura; ctx.lineWidth = 0.06;
+    // Tablones
+    for (let k = 1; k < 4; k++) {
+      ctx.beginPath();
+      if (vertical) { ctx.moveTo(ax, ay + k * (by - ay) / 4); ctx.lineTo(bx, ay + k * (by - ay) / 4); }
+      else { ctx.moveTo(ax + k * (bx - ax) / 4, ay); ctx.lineTo(ax + k * (bx - ax) / 4, by); }
+      ctx.stroke();
+    }
+    // Herrajes
+    ctx.strokeStyle = '#555'; ctx.lineWidth = 0.12;
+    ctx.beginPath();
+    if (vertical) { ctx.moveTo(ax + 0.5, ay); ctx.lineTo(ax + 0.5, by); ctx.moveTo(bx - 0.5, ay); ctx.lineTo(bx - 0.5, by); }
+    else { ctx.moveTo(ax, ay + 0.5); ctx.lineTo(bx, ay + 0.5); ctx.moveTo(ax, by - 0.5); ctx.lineTo(bx, by - 0.5); }
+    ctx.stroke();
+    ctx.strokeStyle = COLORES.contorno; ctx.lineWidth = 0.1;
+    ctx.strokeRect(ax, ay, bx - ax, by - ay);
+    // Grietas según el daño
+    const daño = 1 - p.vida / p.max;
+    if (daño > 0.3) {
+      ctx.strokeStyle = '#2b1a0e'; ctx.lineWidth = 0.08;
+      ctx.beginPath();
+      const cx = (ax + bx) / 2, cy = (ay + by) / 2;
+      ctx.moveTo(cx - 0.8, cy - 0.3); ctx.lineTo(cx, cy + 0.2); ctx.lineTo(cx + 0.7, cy - 0.4);
+      if (daño > 0.6) { ctx.moveTo(cx - 0.3, cy + 0.6); ctx.lineTo(cx + 0.2, cy - 0.1); ctx.lineTo(cx + 0.9, cy + 0.5); }
+      ctx.stroke();
+    }
   }
 }
 
-function casco(ctx, x, y, s, color) {
-  ctx.beginPath();
-  ctx.arc(x, y - 22 * s, 6 * s, Math.PI, 0);
-  ctx.closePath();
-  ctx.fillStyle = color; ctx.fill();
-  ctx.strokeStyle = COLORES.contorno; ctx.lineWidth = 1.5; ctx.stroke();
+function dibujarTorreonEstado(ctx, t) {
+  const tr = MAPA.torreon;
+  if (tr.golpeado > 0) {
+    ctx.fillStyle = 'rgba(255,80,60,0.25)';
+    ctx.fillRect(tr.x - tr.mitad, tr.y - tr.mitad, tr.mitad * 2, tr.mitad * 2);
+  }
+  const f = tr.vida / tr.max;
+  if (f < 0.6) {
+    const n = f < 0.3 ? 6 : 3;
+    for (let k = 0; k < n; k++) {
+      const fase = (t * 0.4 + k / n) % 1;
+      circulo(ctx, tr.x - 1.5 + k * 0.7 + Math.sin(t + k) * 0.4, tr.y - fase * 4, 0.5 + fase * 1.2, `rgba(70,70,70,${0.5 * (1 - fase)})`, null);
+    }
+  }
 }
 
-function capucha(ctx, x, y, s, dir, color) {
-  poligono(ctx, [
-    { x: x - dir * 4 * s, y: y - 26 * s }, { x: x - dir * 10 * s, y: y - 18 * s }, { x: x - dir * 3 * s, y: y - 19 * s },
-  ], color, COLORES.contorno, 1.5);
-  ctx.beginPath();
-  ctx.arc(x, y - 22 * s, 6.3 * s, Math.PI, 0);
-  ctx.closePath();
-  ctx.fillStyle = color; ctx.fill();
-  ctx.strokeStyle = COLORES.contorno; ctx.lineWidth = 1.5; ctx.stroke();
+function dibujarEscalas(ctx) {
+  for (const e of MAPA.escalas) {
+    const a = MAPA.centroDe(e.base), b = MAPA.centroDe(e.cima);
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    const px = -Math.sin(ang) * 0.28, py = Math.cos(ang) * 0.28;
+    const x0 = a.x - Math.cos(ang) * 0.4, y0 = a.y - Math.sin(ang) * 0.4;
+    linea(ctx, x0 + px, y0 + py, b.x + px, b.y + py, COLORES.maderaOscura, 0.12);
+    linea(ctx, x0 - px, y0 - py, b.x - px, b.y - py, COLORES.maderaOscura, 0.12);
+    for (let k = 0; k <= 4; k++) {
+      const t = k / 4;
+      const x = x0 + (b.x - x0) * t, y = y0 + (b.y - y0) * t;
+      linea(ctx, x + px, y + py, x - px, y - py, COLORES.madera, 0.08);
+    }
+    if (e.derribo > 0) {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, 0.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * e.derribo / CONFIG.combate.tiempoDerribarEscala);
+      ctx.strokeStyle = COLORES.seleccion; ctx.lineWidth = 0.12; ctx.stroke();
+    }
+  }
 }
 
-function espada(ctx, x, y, dir, s) {
-  linea(ctx, x, y, x - dir * 3 * s, y - 15 * s, COLORES.metal, 2.5 * s);
-  linea(ctx, x - 3 * s, y - 2 * s, x + 3 * s, y - 2 * s, COLORES.maderaOscura, 2 * s);
+function dibujarCampamentos(ctx, t, resaltado) {
+  for (const k of MAPA.campamentos) {
+    if (k === resaltado && J.fase === 'preparacion' && !k.usado) circulo(ctx, k.x, k.y, 3.2, 'rgba(255,225,77,0.2)', COLORES.seleccion, 0.12);
+    // Tiendas
+    for (let n = 0; n < 4; n++) {
+      const a = n / 4 * Math.PI * 2 + 0.4;
+      const x = k.x + Math.cos(a) * 1.7, y = k.y + Math.sin(a) * 1.7;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(-0.7, -0.6); ctx.lineTo(0.7, -0.6); ctx.lineTo(0.7, 0.6); ctx.lineTo(-0.7, 0.6); ctx.closePath();
+      ctx.fillStyle = k.usado ? '#bdb3a0' : '#efe2c4'; ctx.fill();
+      ctx.strokeStyle = COLORES.contorno; ctx.lineWidth = 0.07; ctx.stroke();
+      linea(ctx, -0.7, 0, 0.7, 0, '#a8977a', 0.06);
+      ctx.restore();
+    }
+    // Almenara (pila de leña)
+    circulo(ctx, k.x, k.y, 0.75, '#7a6b5a', COLORES.contorno, 0.08);
+    if (k.encendido || (k.usado && J.refuerzos.some(r => r.campamento === k))) {
+      const f = 0.15 * Math.sin(t * 12);
+      circulo(ctx, k.x, k.y, 0.65 + f, '#ff8c1a', COLORES.contorno, 0.06);
+      circulo(ctx, k.x, k.y, 0.35 - f, '#ffe14d', null);
+    } else {
+      linea(ctx, k.x - 0.5, k.y - 0.3, k.x + 0.5, k.y + 0.3, COLORES.madera, 0.18);
+      linea(ctx, k.x - 0.5, k.y + 0.3, k.x + 0.5, k.y - 0.3, COLORES.madera, 0.18);
+    }
+    // Estandarte verde
+    linea(ctx, k.x + 1, k.y - 0.2, k.x + 1, k.y - 2.2, COLORES.contorno, 0.08);
+    ctx.beginPath(); ctx.moveTo(k.x + 1, k.y - 2.2); ctx.lineTo(k.x + 2.1, k.y - 1.9 + Math.sin(t * 4) * 0.1); ctx.lineTo(k.x + 1, k.y - 1.5); ctx.closePath();
+    ctx.fillStyle = k.usado ? '#8a9a8a' : COLORES.refuerzo; ctx.fill(); ctx.strokeStyle = COLORES.contorno; ctx.lineWidth = 0.06; ctx.stroke();
+  }
 }
 
-function arco(ctx, x, y, dir, s) {
-  const r = 8 * s;
-  const inicio = dir > 0 ? -1.2 : Math.PI - 1.2;
-  ctx.beginPath();
-  ctx.arc(x, y, r, inicio, inicio + 2.4);
-  ctx.strokeStyle = COLORES.madera; ctx.lineWidth = 2.2 * s; ctx.lineCap = 'round'; ctx.stroke();
-  const a1 = { x: x + Math.cos(inicio) * r, y: y + Math.sin(inicio) * r };
-  const a2 = { x: x + Math.cos(inicio + 2.4) * r, y: y + Math.sin(inicio + 2.4) * r };
-  linea(ctx, a1.x, a1.y, a2.x, a2.y, '#eeeeee', 0.8);
+// ---------- Soldados ----------
+
+function dibujarSoldados(ctx) {
+  const simple = CAMARA.escala < 7;   // muy alejado: solo círculos
+  for (const reg of J.regimientos) {
+    const [color, oscuro] = colorDe(reg);
+    for (const s of reg.soldados) {
+      if (reg.datos.especial === 'ariete') { dibujarAriete(ctx, s, oscuro); continue; }
+      if (simple) {
+        if (reg.seleccionado) circulo(ctx, s.x, s.y, s.datos.radio + 0.15, COLORES.seleccion, null);
+        circulo(ctx, s.x, s.y, s.datos.radio, color, null);
+        continue;
+      }
+      dibujarSoldado(ctx, s, color, oscuro, reg.seleccionado);
+    }
+  }
 }
 
-function lanza(ctx, x, y, dir, s) {
-  const puntaX = x + dir * 3 * s, puntaY = y - 36 * s;
-  linea(ctx, x, y - 2 * s, puntaX, puntaY, COLORES.madera, 2 * s);
-  poligono(ctx, [
-    { x: puntaX - 2.5 * s, y: puntaY + 1 * s }, { x: puntaX + 2.5 * s, y: puntaY + 1 * s }, { x: puntaX + dir * 0.5 * s, y: puntaY - 6 * s },
-  ], COLORES.metal, COLORES.contorno, 1);
-}
+function dibujarSoldado(ctx, s, color, oscuro, seleccionado) {
+  const d = s.datos, r = d.radio, C = COLORES.contorno;
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  if (s.subiendo) ctx.scale(0.85, 0.85);
+  ctx.rotate(s.ang);
+  const emb = s.anim > 0 ? 0.15 : 0;   // embestida al atacar
 
-function dibujarCaballo(ctx, x, y, s, dir, t, moviendose) {
-  const C = COLORES.contorno;
-  const paso = moviendose ? Math.sin(t * 14) * 3 * s : 0;
-  // Patas
-  linea(ctx, x - 7 * s + paso, y - 6 * s, x - 7 * s + paso, y, C, 2.5 * s);
-  linea(ctx, x - 3 * s - paso, y - 6 * s, x - 3 * s - paso, y, C, 2.5 * s);
-  linea(ctx, x + 3 * s + paso, y - 6 * s, x + 3 * s + paso, y, C, 2.5 * s);
-  linea(ctx, x + 7 * s - paso, y - 6 * s, x + 7 * s - paso, y, C, 2.5 * s);
-  // Cola
-  linea(ctx, x - dir * 11 * s, y - 11 * s, x - dir * 15 * s, y - 4 * s, COLORES.caballoOscuro, 3 * s);
+  if (d.montado) {
+    // Caballo visto desde arriba
+    ctx.beginPath(); ctx.ellipse(0.06, 0.08, r * 1.6, r * 0.8, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill();
+    if (seleccionado) { ctx.beginPath(); ctx.ellipse(0, 0, r * 1.7, r * 0.95, 0, 0, Math.PI * 2); ctx.strokeStyle = COLORES.seleccion; ctx.lineWidth = 0.12; ctx.stroke(); }
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.45, r * 0.65, 0, 0, Math.PI * 2);
+    ctx.fillStyle = COLORES.caballo; ctx.fill(); ctx.strokeStyle = C; ctx.lineWidth = 0.06; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(r * 1.5, 0, r * 0.45, r * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    linea(ctx, -r * 1.4, 0, -r * 1.9, 0, '#5a3d22', 0.1);  // cola
+  } else {
+    circulo(ctx, 0.05, 0.07, r, 'rgba(0,0,0,0.22)', null);
+    if (seleccionado) circulo(ctx, 0, 0, r + 0.1, null, COLORES.seleccion, 0.1);
+  }
+
+  const rb = d.montado ? r * 0.55 : r;   // jinete más pequeño encima del caballo
+  // Arma
+  if (d.arma === 'espada') linea(ctx, rb * 0.3, rb * 0.65, rb * 0.4 + 0.5 + emb, rb * 0.8, COLORES.metal, 0.08);
+  if (d.arma === 'lanza') {
+    linea(ctx, -rb * 0.6, rb * 0.55, rb * 2.6 + emb, rb * 0.55, COLORES.madera, 0.07);
+    linea(ctx, rb * 2.4 + emb, rb * 0.55, rb * 2.85 + emb, rb * 0.55, COLORES.metal, 0.1);
+  }
+  if (d.arma === 'arco') {
+    ctx.beginPath(); ctx.arc(rb * 0.2, 0, rb * 1.05, -1.15, 1.15);
+    ctx.strokeStyle = COLORES.madera; ctx.lineWidth = 0.07; ctx.stroke();
+    const tensa = s.anim > 0 ? -0.15 : 0;
+    linea(ctx, rb * 0.2 + Math.cos(1.15) * rb * 1.05, -Math.sin(1.15) * rb * 1.05, rb * 0.3 + tensa, 0, '#eee', 0.025);
+    linea(ctx, rb * 0.2 + Math.cos(1.15) * rb * 1.05, Math.sin(1.15) * rb * 1.05, rb * 0.3 + tensa, 0, '#eee', 0.025);
+  }
+  if (d.arma === 'ballesta') {
+    linea(ctx, rb * 0.2, 0, rb * 1.5, 0, COLORES.madera, 0.1);
+    linea(ctx, rb * 1.2, -rb * 0.7, rb * 1.2, rb * 0.7, '#666', 0.07);
+  }
   // Cuerpo
-  elipse(ctx, x, y - 10 * s, 12 * s, 6 * s, COLORES.caballo, C);
-  // Cuello y cabeza
-  poligono(ctx, [
-    { x: x + dir * 7 * s, y: y - 12 * s }, { x: x + dir * 10 * s, y: y - 20 * s },
-    { x: x + dir * 14 * s, y: y - 19 * s }, { x: x + dir * 11 * s, y: y - 10 * s },
-  ], COLORES.caballo, C, 1.5);
-  elipse(ctx, x + dir * 14 * s, y - 18 * s, 4.5 * s, 3 * s, COLORES.caballo, C);
-  linea(ctx, x + dir * 8 * s, y - 14 * s, x + dir * 10.5 * s, y - 21 * s, COLORES.caballoOscuro, 2 * s); // crin
-  elipse(ctx, x + dir * 15 * s, y - 19 * s, 0.8 * s, 0.8 * s, C);
+  circulo(ctx, 0, 0, rb, color, C, 0.06);
+  // Escudo
+  if (d.escudo) {
+    ctx.beginPath(); ctx.ellipse(rb * 0.55, -rb * 0.55, rb * 0.32, rb * 0.55, 0.6, 0, Math.PI * 2);
+    ctx.fillStyle = oscuro; ctx.fill(); ctx.strokeStyle = C; ctx.lineWidth = 0.05; ctx.stroke();
+  }
+  // Casco o capucha
+  circulo(ctx, 0, 0, rb * 0.55, d.distancia ? oscuro : COLORES.metal, C, 0.04);
+  if (s.golpeado > 0) circulo(ctx, 0, 0, rb, 'rgba(255,255,255,0.6)', null);
+  ctx.restore();
 }
 
-function dibujarAriete(ctx, x, y, s, dir, oscuro) {
+function dibujarAriete(ctx, s, oscuro) {
   const C = COLORES.contorno;
-  elipse(ctx, x - 8 * s, y - 3.5 * s, 3.5 * s, 3.5 * s, COLORES.maderaOscura, C);
-  elipse(ctx, x + 8 * s, y - 3.5 * s, 3.5 * s, 3.5 * s, COLORES.maderaOscura, C);
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(s.ang);
+  const emb = s.anim > 0 ? 0.3 : 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-1.05, -0.55, 2.3, 1.25);
   // Tronco con punta de hierro
-  poligono(ctx, [
-    { x: x - 13 * s, y: y - 13 * s }, { x: x + 13 * s, y: y - 13 * s },
-    { x: x + 13 * s, y: y - 7 * s }, { x: x - 13 * s, y: y - 7 * s },
-  ], COLORES.madera, C);
-  elipse(ctx, x + dir * 14 * s, y - 10 * s, 3 * s, 3.5 * s, '#7d838c', C);
+  ctx.fillStyle = COLORES.madera; ctx.fillRect(-1.2 + emb, -0.18, 2.6, 0.36);
+  ctx.strokeStyle = C; ctx.lineWidth = 0.06; ctx.strokeRect(-1.2 + emb, -0.18, 2.6, 0.36);
+  circulo(ctx, 1.45 + emb, 0, 0.26, '#6f747c', C, 0.06);
   // Tejadillo
-  poligono(ctx, [
-    { x: x - 11 * s, y: y - 14 * s }, { x: x + 11 * s, y: y - 14 * s },
-    { x: x + 6 * s, y: y - 24 * s }, { x: x - 6 * s, y: y - 24 * s },
-  ], oscuro, C);
+  ctx.fillStyle = oscuro; ctx.fillRect(-1.1, -0.6, 2.1, 1.2);
+  ctx.strokeRect(-1.1, -0.6, 2.1, 1.2);
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.05;
+  for (let k = 1; k < 5; k++) { ctx.beginPath(); ctx.moveTo(-1.1 + k * 0.42, -0.6); ctx.lineTo(-1.1 + k * 0.42, 0.6); ctx.stroke(); }
+  linea(ctx, -1.1, 0, 1.0, 0, 'rgba(0,0,0,0.4)', 0.06);
+  if (s.golpeado > 0) { ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-1.1, -0.6, 2.1, 1.2); }
+  ctx.restore();
 }
 
-// ---------- Castillo ----------
-
-// Caja isométrica (un "cubo") centrada en (cx, cy) del mundo.
-// m = medio lado en casillas, h = altura en píxeles, z = altura a la que empieza
-function cajaIso(ctx, cx, cy, m, h, z, cTecho, cIzq, cDer) {
-  const C = COLORES.contorno;
-  const suelo = [ISO.aBase(cx - m, cy - m), ISO.aBase(cx + m, cy - m), ISO.aBase(cx + m, cy + m), ISO.aBase(cx - m, cy + m)];
-  const b = suelo.map(p => ({ x: p.x, y: p.y - z }));
-  const a = suelo.map(p => ({ x: p.x, y: p.y - z - h }));
-  poligono(ctx, [b[3], b[2], a[2], a[3]], cIzq, C, 2);
-  poligono(ctx, [b[2], b[1], a[1], a[2]], cDer, C, 2);
-  poligono(ctx, a, cTecho, C, 2);
-  return { base: b, techo: a };
-}
-
-function almenasEnBorde(ctx, p1, p2, n, color) {
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const x = p1.x + (p2.x - p1.x) * t;
-    const y = p1.y + (p2.y - p1.y) * t;
-    poligono(ctx, [
-      { x: x - 3, y: y }, { x: x + 3, y: y }, { x: x + 3, y: y - 6 }, { x: x - 3, y: y - 6 },
-    ], color, COLORES.contorno, 1.2);
+function dibujarProyectiles(ctx) {
+  for (const p of J.proyectiles) {
+    const k = p.t / p.dur;
+    const x = p.x0 + (p.tx - p.x0) * k, y = p.y0 + (p.ty - p.y0) * k;
+    const altura = Math.sin(k * Math.PI) * Math.min(2, p.dur * 2);  // parábola (se nota en la sombra)
+    const ang = Math.atan2(p.ty - p.y0, p.tx - p.x0);
+    const lx = Math.cos(ang) * 0.35, ly = Math.sin(ang) * 0.35;
+    linea(ctx, x - lx, y - ly + altura * 0.15, x + lx, y + ly + altura * 0.15, 'rgba(0,0,0,0.2)', 0.06);
+    linea(ctx, x - lx, y - ly - altura * 0.3, x + lx, y + ly - altura * 0.3, p.virote ? '#3a2a1a' : '#4a3020', p.virote ? 0.09 : 0.06);
   }
 }
 
-function torreRedonda(ctx, wx, wy, r, h, cMuro, cTecho) {
-  const C = COLORES.contorno;
-  const p = ISO.aBase(wx, wy);
-  ctx.beginPath();
-  ctx.moveTo(p.x - r, p.y - h);
-  ctx.lineTo(p.x - r, p.y);
-  ctx.ellipse(p.x, p.y, r, r / 2, 0, Math.PI, 0, true);
-  ctx.lineTo(p.x + r, p.y - h);
-  ctx.closePath();
-  ctx.fillStyle = cMuro; ctx.fill();
-  ctx.strokeStyle = C; ctx.lineWidth = 2; ctx.stroke();
-  elipse(ctx, p.x, p.y - h, r, r / 2, '#e6dfcf', C, 2);
-  // Ventana
-  poligono(ctx, [
-    { x: p.x - 2, y: p.y - h * 0.55 }, { x: p.x + 2, y: p.y - h * 0.55 },
-    { x: p.x + 2, y: p.y - h * 0.55 - 8 }, { x: p.x - 2, y: p.y - h * 0.55 - 8 },
-  ], '#3a2f28', null);
-  // Tejado cónico
-  elipse(ctx, p.x, p.y - h, r + 3, (r + 3) / 2, cTecho, C, 2);
-  poligono(ctx, [
-    { x: p.x - r - 3, y: p.y - h }, { x: p.x + r + 3, y: p.y - h }, { x: p.x, y: p.y - h - r * 2.4 },
-  ], cTecho, C, 2);
-}
+// ---------- Ayudas visuales ----------
 
-function dibujarCastillo(ctx, c, t) {
-  const { x, y } = c;
-  const m = 1.35;
-  const muroTecho = '#d8d0bf', muroIzq = '#a99f8c', muroDer = '#c2b9a6';
-  const techo = '#3b7dd8';
-
-  torreRedonda(ctx, x - m, y - m, 11, 50, muroDer, techo); // torre trasera
-
-  const muro = cajaIso(ctx, x, y, m, 30, 0, muroTecho, muroIzq, muroDer);
-  const a = muro.techo;
-  almenasEnBorde(ctx, a[3], a[0], 6, muroTecho);
-  almenasEnBorde(ctx, a[0], a[1], 6, muroTecho);
-
-  // Puerta en la cara derecha (la que mira a los enemigos)
-  const puerta = ISO.aBase(x + m, y);
-  poligono(ctx, [
-    { x: puerta.x - 7, y: puerta.y + 3.5 }, { x: puerta.x + 7, y: puerta.y - 3.5 },
-    { x: puerta.x + 7, y: puerta.y - 19.5 }, { x: puerta.x - 7, y: puerta.y - 12.5 },
-  ], '#5b3a1e', COLORES.contorno, 2);
-
-  // Torre del homenaje con tejado a cuatro aguas
-  const torre = cajaIso(ctx, x, y, 0.55, 34, 30, muroTecho, muroIzq, muroDer);
-  const tt = torre.techo;
-  const cumbre = { x: (tt[0].x + tt[2].x) / 2, y: (tt[0].y + tt[2].y) / 2 - 30 };
-  poligono(ctx, [tt[3], tt[2], cumbre], '#2a5ca3', COLORES.contorno, 2);
-  poligono(ctx, [tt[2], tt[1], cumbre], techo, COLORES.contorno, 2);
-
-  // Bandera ondeando
-  linea(ctx, cumbre.x, cumbre.y, cumbre.x, cumbre.y - 20, COLORES.contorno, 2);
-  const ola = Math.sin(t * 5) * 3;
-  poligono(ctx, [
-    { x: cumbre.x, y: cumbre.y - 20 }, { x: cumbre.x + 16, y: cumbre.y - 16 + ola }, { x: cumbre.x, y: cumbre.y - 11 },
-  ], COLORES.oro, COLORES.contorno, 1.5);
-
-  almenasEnBorde(ctx, a[3], a[2], 6, muroTecho);
-  almenasEnBorde(ctx, a[2], a[1], 6, muroTecho);
-
-  torreRedonda(ctx, x - m, y + m, 11, 50, muroIzq, techo); // izquierda
-  torreRedonda(ctx, x + m, y - m, 11, 50, muroDer, techo); // derecha
-  torreRedonda(ctx, x + m, y + m, 11, 50, muroDer, techo); // delantera
-
-  // Humo cuando el castillo está dañado
-  const fraccion = c.vida / c.vidaMax;
-  if (fraccion < 0.6) {
-    const centro = ISO.aBase(x, y);
-    const n = fraccion < 0.3 ? 5 : 3;
-    for (let i = 0; i < n; i++) {
-      const fase = (t * 0.6 + i / n) % 1;
-      elipse(ctx, centro.x - 20 + i * 12 + Math.sin(t + i) * 4, centro.y - 50 - fase * 60,
-        6 + fase * 10, 6 + fase * 10, `rgba(80,80,80,${0.5 * (1 - fase)})`);
+function dibujarAyudas(ctx, t) {
+  // Flechas rojas: por dónde vendrá la próxima ronda
+  if (J.fase === 'preparacion') {
+    const ronda = CONFIG.rondas[J.ronda];
+    if (ronda) {
+      const lados = new Set(ronda.regimientos.map(r => r.lado));
+      for (const lado of lados) {
+        const L = LADOS[lado];
+        const c = MAPA.centro;
+        const d = CONFIG.castillo.mitad + 14 + Math.sin(t * 3) * 0.8;
+        const bx = c.x + L.nx * d, by = c.y + L.ny * d;
+        const px = -L.ny, py = L.nx;
+        ctx.beginPath();
+        ctx.moveTo(bx - L.nx * 4, by - L.ny * 4);
+        ctx.lineTo(bx + px * 2.5, by + py * 2.5);
+        ctx.lineTo(bx + px * 1.1, by + py * 1.1);
+        ctx.lineTo(bx + px * 1.1 + L.nx * 4, by + py * 1.1 + L.ny * 4);
+        ctx.lineTo(bx - px * 1.1 + L.nx * 4, by - py * 1.1 + L.ny * 4);
+        ctx.lineTo(bx - px * 1.1, by - py * 1.1);
+        ctx.lineTo(bx - px * 2.5, by - py * 2.5);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(214,69,65,0.7)'; ctx.fill();
+        ctx.strokeStyle = COLORES.contorno; ctx.lineWidth = 0.15; ctx.stroke();
+      }
     }
   }
-  if (c.golpeado > 0) {
-    const centro = ISO.aBase(x, y);
-    elipse(ctx, centro.x, centro.y - 30, 60, 40, 'rgba(255,80,60,0.18)');
+  // Destino de los regimientos seleccionados
+  for (const r of seleccionados()) {
+    if (r.orden.tipo !== 'mover') continue;
+    ctx.fillStyle = 'rgba(255,225,77,0.35)';
+    for (const s of r.soldados) { ctx.beginPath(); ctx.arc(s.hueco.x, s.hueco.y, 0.15, 0, Math.PI * 2); ctx.fill(); }
+  }
+  // Línea de formación mientras se arrastra con el botón derecho
+  const l = ENTRADA.lineaFormacion;
+  if (l) {
+    linea(ctx, l.a.x, l.a.y, l.b.x, l.b.y, COLORES.seleccion, 0.2);
+    const ang = Math.atan2(l.b.y - l.a.y, l.b.x - l.a.x) - Math.PI / 2;
+    const mx = (l.a.x + l.b.x) / 2, my = (l.a.y + l.b.y) / 2;
+    linea(ctx, mx, my, mx + Math.cos(ang) * 1.5, my + Math.sin(ang) * 1.5, COLORES.seleccion, 0.15);
   }
 }
 
-// ---------- Decoración ----------
+// ---------- Estandartes (en píxeles de pantalla, tamaño fijo) ----------
 
-function dibujarArbol(ctx, d) {
-  const p = ISO.aBase(d.x, d.y);
-  const s = d.tam;
-  const C = COLORES.contorno;
-  const verdes = d.variante < 0.5 ? ['#3f9a3a', '#4fb447'] : ['#2f8a45', '#43a65a'];
-  elipse(ctx, p.x, p.y, 12 * s, 5 * s, 'rgba(0,0,0,0.2)');
-  poligono(ctx, [
-    { x: p.x - 3 * s, y: p.y }, { x: p.x + 3 * s, y: p.y }, { x: p.x + 2.5 * s, y: p.y - 16 * s }, { x: p.x - 2.5 * s, y: p.y - 16 * s },
-  ], COLORES.madera, C, 1.5);
-  elipse(ctx, p.x - 6 * s, p.y - 20 * s, 9 * s, 8 * s, verdes[0], C);
-  elipse(ctx, p.x + 6 * s, p.y - 21 * s, 9 * s, 8 * s, verdes[0], C);
-  elipse(ctx, p.x, p.y - 30 * s, 10 * s, 9 * s, verdes[1], C);
-  elipse(ctx, p.x - 3 * s, p.y - 33 * s, 3 * s, 2 * s, 'rgba(255,255,255,0.25)');
-}
-
-function dibujarRoca(ctx, d) {
-  const p = ISO.aBase(d.x, d.y);
-  const s = d.tam;
-  elipse(ctx, p.x, p.y, 10 * s, 4.5 * s, 'rgba(0,0,0,0.2)');
-  poligono(ctx, [
-    { x: p.x - 9 * s, y: p.y }, { x: p.x - 7 * s, y: p.y - 8 * s }, { x: p.x - 1 * s, y: p.y - 12 * s },
-    { x: p.x + 7 * s, y: p.y - 9 * s }, { x: p.x + 9 * s, y: p.y - 1 * s },
-  ], '#a5a9ae', COLORES.contorno, 1.5);
-  linea(ctx, p.x - 3 * s, p.y - 9 * s, p.x + 4 * s, p.y - 7 * s, 'rgba(255,255,255,0.4)', 1.5);
-}
-
-function dibujarAlmenara(ctx, a, t, resaltada) {
-  const cfg = a.cfg;
-  const p = ISO.aBase(cfg.x, cfg.y);
-  if (resaltada) circuloSuelo(ctx, cfg.x, cfg.y, 0.75, 'rgba(255,225,77,0.25)', '#ffe14d', 2);
-  const caja = cajaIso(ctx, cfg.x, cfg.y, 0.22, 20, 0, '#bdb5a5', '#8f8676', '#a79e8e');
-  const top = caja.techo;
-  const cx = (top[0].x + top[2].x) / 2, cy = (top[0].y + top[2].y) / 2;
-  // Cuenco con leña
-  elipse(ctx, cx, cy - 2, 10, 5, COLORES.maderaOscura, COLORES.contorno);
-  if (a.encendida) {
-    const f = Math.sin(t * 12) * 2;
-    poligono(ctx, [{ x: cx - 8, y: cy - 3 }, { x: cx + 8, y: cy - 3 }, { x: cx + 1, y: cy - 26 + f }], '#ff8c1a', COLORES.contorno, 1.5);
-    poligono(ctx, [{ x: cx - 4, y: cy - 4 }, { x: cx + 4, y: cy - 4 }, { x: cx, y: cy - 17 - f }], '#ffe14d', null);
-  } else {
-    linea(ctx, cx - 6, cy - 4, cx + 5, cy - 8, COLORES.madera, 3);
-    linea(ctx, cx - 4, cy - 8, cx + 6, cy - 4, COLORES.madera, 3);
-  }
-}
-
-// ---------- Proyectiles y efectos ----------
-
-function dibujarProyectil(ctx, pr) {
-  const p = ISO.aBase(pr.x, pr.y);
-  const z = pr.altura();
-  const x = p.x, y = p.y - z;
-  if (pr.anterior) {
-    const ang = Math.atan2(y - pr.anterior.y, x - pr.anterior.x);
-    const lx = Math.cos(ang) * 7, ly = Math.sin(ang) * 7;
-    linea(ctx, x - lx, y - ly, x + lx, y + ly, '#4a3020', 2);
-    linea(ctx, x + lx * 0.7, y + ly * 0.7, x + lx, y + ly, '#dddddd', 2.5);
-  }
-  pr.anterior = { x, y };
-}
-
-function dibujarEfecto(ctx, e) {
-  const p = ISO.aBase(e.x, e.y);
-  const prog = 1 - e.vida / e.max;
-  if (e.tipo === 'texto') {
-    ctx.globalAlpha = 1 - prog;
-    ctx.font = 'bold 14px "Trebuchet MS", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = COLORES.contorno;
-    ctx.strokeText(e.texto, p.x, p.y - 30 - prog * 25);
-    ctx.fillStyle = e.color;
-    ctx.fillText(e.texto, p.x, p.y - 30 - prog * 25);
+function dibujarEstandartes(ctx) {
+  J.banderas = [];
+  ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const reg of J.regimientos) {
+    if (!reg.vivos) continue;
+    const c = reg.centro();
+    let minY = Infinity;
+    for (const s of reg.soldados) minY = Math.min(minY, s.y);
+    const p = CAMARA.aPantalla(c.x, minY);
+    const x = p.x, y = p.y - 22;
+    const [color] = colorDe(reg);
+    const w = 46, h = 20;
+    ctx.globalAlpha = reg.huyendo ? 0.5 : 1;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = reg.seleccionado ? COLORES.seleccion : COLORES.contorno;
+    ctx.lineWidth = reg.seleccionado ? 3 : 2;
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2, y - h / 2, w, h, 6);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(`${reg.datos.icono}${reg.vivos}`, x, y + 1);
+    // Barra de efectivos
+    const f = reg.vivos / reg.maximo;
+    ctx.fillStyle = COLORES.contorno; ctx.fillRect(x - w / 2, y + h / 2 + 2, w, 4);
+    ctx.fillStyle = f > 0.5 ? '#5ad15a' : f > 0.25 ? '#f0c23b' : '#e5533d';
+    ctx.fillRect(x - w / 2 + 1, y + h / 2 + 3, (w - 2) * f, 2);
+    if (reg.huyendo) { ctx.fillStyle = '#fff'; ctx.fillText('🏳️', x + w / 2 + 8, y); }
     ctx.globalAlpha = 1;
-  } else if (e.tipo === 'humo') {
-    for (let i = 0; i < 4; i++) {
-      const a = i * 1.6;
-      elipse(ctx, p.x + Math.cos(a) * prog * 12, p.y - 10 + Math.sin(a) * prog * 6 - prog * 8,
-        4 + prog * 6, 4 + prog * 6, `rgba(240,240,240,${0.8 * (1 - prog)})`);
-    }
-  } else if (e.tipo === 'marca') {
-    ctx.globalAlpha = 1 - prog;
-    circuloSuelo(ctx, e.x, e.y, 0.2 + prog * 0.5, null, '#ffe14d', 2.5);
-    ctx.globalAlpha = 1;
+    J.banderas.push({ reg, x: x - w / 2, y: y - h / 2, w, h });
+  }
+  // Vida de las puertas dañadas
+  for (const p of MAPA.puertas) {
+    if (p.rota || p.vida >= p.max) continue;
+    const c = CAMARA.aPantalla((p.zona[0] + p.zona[2]) / 2, (p.zona[1] + p.zona[3]) / 2);
+    ctx.fillStyle = COLORES.contorno; ctx.fillRect(c.x - 25, c.y - 4, 50, 8);
+    ctx.fillStyle = '#e5933d'; ctx.fillRect(c.x - 24, c.y - 3, 48 * p.vida / p.max, 6);
   }
 }

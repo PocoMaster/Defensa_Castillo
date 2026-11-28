@@ -10,31 +10,37 @@
   <canvas id="lienzo"></canvas>
 
   <div id="barra-superior">
-    <div class="bloque">
+    <div class="bloque" title="Torreón: si cae, pierdes">
       <span class="icono">🏰</span>
-      <div class="barra"><div id="vida-castillo"></div></div>
-      <span id="texto-vida"></span>
+      <div class="barra"><div id="vida-torreon"></div></div>
+      <span id="texto-torreon"></span>
     </div>
-    <div class="bloque"><span class="icono">💰</span><span id="oro"></span></div>
-    <div class="bloque"><span class="icono">⚔️</span><span id="oleada"></span></div>
+    <div class="bloque" title="Puertas">🚪 <span id="puertas"></span></div>
+    <div class="bloque" title="Ronda">⚔️ <span id="ronda"></span></div>
     <div class="bloque botones">
       <button id="btn-pausa" title="Pausa (Espacio)">⏸</button>
       <button id="btn-velocidad" title="Velocidad">x1</button>
     </div>
   </div>
+  <div id="estado"></div>
 
-  <div id="panel-inferior"></div>
+  <div id="panel-preparacion"></div>
+  <div id="tarjetas"></div>
+  <div id="aviso-pausa">PAUSA · puedes dar órdenes</div>
   <div id="mensaje"></div>
   <div id="pantalla"></div>
 
-  <!-- Scripts normales (sin módulos): así funciona con doble clic en index.html, sin servidor -->
+  <!-- Scripts normales (sin módulos): funciona con doble clic en index.html -->
   <script src="js/config.js"></script>
   <script src="js/utilidades.js"></script>
-  <script src="js/iso.js"></script>
-  <script src="js/dibujo.js"></script>
   <script src="js/mapa.js"></script>
-  <script src="js/entidades.js"></script>
+  <script src="js/caminos.js"></script>
+  <script src="js/regimientos.js"></script>
+  <script src="js/combate.js"></script>
+  <script src="js/ia.js"></script>
   <script src="js/juego.js"></script>
+  <script src="js/camara.js"></script>
+  <script src="js/dibujo.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/entrada.js"></script>
   <script src="js/principal.js"></script>
