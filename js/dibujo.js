@@ -13,7 +13,7 @@ const COLORES = {
   refuerzo: '#3aa655', refuerzoOscuro: '#22703a',
   enemigo: '#d64541', enemigoOscuro: '#8f2a27',
   metal: '#c9ced6', madera: '#8b5a2b', maderaOscura: '#5b3a1e',
-  caballo: '#9a6b3f', oro: '#ffd23f', seleccion: '#ffe14d',
+  caballo: '#9a6b3f', oro: '#ffd23f', seleccion: '#ffe14d', objetivo: '#ff3b30',
 };
 
 function colorDe(reg) {
@@ -184,6 +184,9 @@ function dibujarSoldados(ctx) {
   const simple = CAMARA.escala < 7;   // muy alejado: solo círculos
   for (const reg of J.regimientos) {
     const [color, oscuro] = colorDe(reg);
+    if (reg === ENTRADA.enemigoBajoCursor || (reg.marcadoHasta || 0) > J.t) {
+      for (const s of reg.soldados) circulo(ctx, s.x, s.y, s.datos.radio + 0.14, null, COLORES.objetivo, 0.1);
+    }
     for (const s of reg.soldados) {
       if (reg.datos.especial === 'ariete') { dibujarAriete(ctx, s, oscuro); continue; }
       if (simple) {
@@ -316,6 +319,14 @@ function dibujarAyudas(ctx, t) {
     ctx.fillStyle = 'rgba(255,225,77,0.35)';
     for (const s of r.soldados) { ctx.beginPath(); ctx.arc(s.hueco.x, s.hueco.y, 0.15, 0, Math.PI * 2); ctx.fill(); }
   }
+  // Seleccionados que van al ataque: línea roja hasta su objetivo
+  ctx.setLineDash([0.6, 0.4]);
+  for (const r of seleccionados()) {
+    if (r.orden.tipo !== 'atacar' || !r.objetivoReg || !r.objetivoReg.vivos) continue;
+    const a = r.centro(), b = r.objetivoReg.centro();
+    linea(ctx, a.x, a.y, b.x, b.y, 'rgba(255,59,48,0.8)', 0.14);
+  }
+  ctx.setLineDash([]);
   // Línea de formación mientras se arrastra con el botón derecho
   const l = ENTRADA.lineaFormacion;
   if (l) {
@@ -344,8 +355,9 @@ function dibujarEstandartes(ctx) {
     const w = 46, h = 20;
     ctx.globalAlpha = reg.huyendo ? 0.5 : 1;
     ctx.fillStyle = color;
-    ctx.strokeStyle = reg.seleccionado ? COLORES.seleccion : COLORES.contorno;
-    ctx.lineWidth = reg.seleccionado ? 3 : 2;
+    const apuntado = reg === ENTRADA.enemigoBajoCursor || (reg.marcadoHasta || 0) > J.t;
+    ctx.strokeStyle = reg.seleccionado ? COLORES.seleccion : apuntado ? COLORES.objetivo : COLORES.contorno;
+    ctx.lineWidth = reg.seleccionado || apuntado ? 3 : 2;
     ctx.beginPath();
     ctx.roundRect(x - w / 2, y - h / 2, w, h, 6);
     ctx.fill(); ctx.stroke();

@@ -56,6 +56,7 @@ function bucle(ahora) {
   ultimoInstante = ahora;
   J.t += dt;
   ENTRADA.actualizarCamara(dt);
+  ENTRADA.actualizarCursor(lienzo);
   if (!J.pausa) {
     for (let k = 0; k < J.velocidad; k++) actualizar(dt);
   }

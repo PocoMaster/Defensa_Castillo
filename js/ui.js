@@ -141,7 +141,7 @@ const UI = {
       <p>Una corona rival asedia tu castillo. Resiste ${CONFIG.rondas.length} asaltos.</p>
       <ul>
         <li><b>Clic izquierdo</b> en un regimiento (o en su tarjeta/estandarte) para seleccionarlo. Arrastra para seleccionar varios.</li>
-        <li><b>Clic derecho</b> en el suelo para moverlo. <b>Clic derecho en la muralla</b> para guarnecerla. <b>Clic derecho sobre un enemigo</b> para atacarlo.</li>
+        <li><b>Clic derecho</b> en el suelo para moverlo. <b>Clic derecho en la muralla</b> para guarnecerla. Con tropas seleccionadas, el cursor se vuelve una <b>espada</b> sobre un enemigo: <b>haz clic</b> para lanzarlas al ataque.</li>
         <li><b>Arrastra con el derecho</b> para dibujar la línea de la formación.</li>
         <li>El enemigo trae <b>escalas</b> (tus soldados cuerpo a cuerpo en la muralla las tiran abajo) y <b>arietes</b> contra las puertas.</li>
         <li>Entre rondas, enciende una <b>almenara</b>: sus aliados acudirán, pero tardan más cuanto más lejos están.</li>

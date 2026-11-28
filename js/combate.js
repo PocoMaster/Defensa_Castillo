@@ -251,7 +251,8 @@ function actualizarSoldado(s, dt) {
     s.buscar = 0.3;
     obj = null;
     if (atacando) obj = REJILLA.masCercano(s.x, s.y, radio, o => o.reg === reg.objetivoReg && esEnemigoDe(s)(o));
-    if (!obj) obj = REJILLA.masCercano(s.x, s.y, radio, esEnemigoDe(s));
+    // Con orden de ataque va a por su objetivo y solo se para si alguien le corta el paso
+    if (!obj) obj = REJILLA.masCercano(s.x, s.y, atacando ? 0.9 : radio, esEnemigoDe(s));
     s.objetivo = obj;
   }
   // Correa: si defiende un puesto, no se aleja demasiado de él

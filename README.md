@@ -20,7 +20,7 @@ Clon casero de **Aldmark Calls for Aid**: defiendes un castillo amurallado en el
 | Seleccionar varios | Arrastrar un recuadro · **Q** = todos · **1-9** = por número |
 | Mover | Clic derecho en el suelo |
 | Guarnecer la muralla | Clic derecho en la muralla |
-| Atacar | Clic derecho sobre un regimiento enemigo |
+| Atacar | Con tropas seleccionadas, pasa el ratón sobre un enemigo (el cursor se vuelve una espada ⚔️) y haz clic (izquierdo o derecho) |
 | Formar en línea | Arrastrar con el botón derecho |
 | Pausa (con órdenes) | **Espacio** |
 | Cámara | **WASD**/flechas, botón central o Alt+arrastrar · **rueda** = zoom · **C** = centrar |

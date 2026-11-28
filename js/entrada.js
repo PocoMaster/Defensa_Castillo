@@ -8,6 +8,15 @@
 //             arrastrar con un dedo = mover la cámara
 // =====================================================================
 
+// Cursor con forma de espada (dibujo SVG; la punta está arriba a la izquierda)
+const CURSOR_ESPADA = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'>" +
+  "<g stroke='#2b2b2b' stroke-width='1.5' stroke-linejoin='round'>" +
+  "<path d='M2 2 L8 3 L22 17 L17 22 L3 8 Z' fill='#e8ecf1'/>" +
+  "<path d='M14 24 L24 14 L26.5 16.5 L16.5 26.5 Z' fill='#ffd23f'/>" +
+  "<path d='M21 23 L23 21 L28 26 L26 28 Z' fill='#8b5a2b'/>" +
+  "<circle cx='28.5' cy='28.5' r='2.2' fill='#ffd23f'/></g></svg>") + '") 2 2, crosshair';
+
 const ENTRADA = {
   inicio: null,
   boton: 0,
@@ -16,6 +25,8 @@ const ENTRADA = {
   lineaFormacion: null,
   teclas: new Set(),
   raton: null,          // posición del ratón en el mundo
+  pantalla: null,       // posición del ratón en la pantalla
+  enemigoBajoCursor: null, // regimiento enemigo bajo el ratón (con tropas seleccionadas)
 
   init(lienzo) {
     lienzo.addEventListener('pointerdown', e => {
@@ -28,6 +39,7 @@ const ENTRADA = {
 
     lienzo.addEventListener('pointermove', e => {
       this.raton = CAMARA.aMundo(e.clientX, e.clientY);
+      this.pantalla = { x: e.clientX, y: e.clientY, tipo: e.pointerType };
       if (!this.inicio) return;
       const dx = e.clientX - this.inicio.x, dy = e.clientY - this.inicio.y;
       if (Math.hypot(dx, dy) > 8) this.arrastrando = true;
@@ -63,6 +75,7 @@ const ENTRADA = {
       this.arrastrando = false;
     });
 
+    lienzo.addEventListener('pointerleave', () => { if (!this.inicio) this.pantalla = null; });
     lienzo.addEventListener('contextmenu', e => e.preventDefault());
     lienzo.addEventListener('wheel', e => {
       e.preventDefault();
@@ -86,6 +99,22 @@ const ENTRADA = {
     });
     window.addEventListener('keyup', e => this.teclas.delete(e.key.toLowerCase()));
     window.addEventListener('blur', () => this.teclas.clear());
+  },
+
+  // Cambia el cursor a una espada si hay tropas seleccionadas y el ratón
+  // está sobre un regimiento enemigo. Se llama cada fotograma porque las
+  // tropas se mueven aunque el ratón esté quieto.
+  actualizarCursor(lienzo) {
+    let enemigo = null;
+    const p = this.pantalla;
+    if (p && p.tipo !== 'touch' && !this.inicio && seleccionados().length &&
+        (J.fase === 'ronda' || J.fase === 'preparacion')) {
+      const m = CAMARA.aMundo(p.x, p.y);
+      if (!regimientoEn(p.x, p.y, m, 'aliado')) enemigo = regimientoEn(p.x, p.y, m, 'enemigo');
+    }
+    this.enemigoBajoCursor = enemigo;
+    const cursor = enemigo ? CURSOR_ESPADA : 'default';
+    if (lienzo.style.cursor !== cursor) lienzo.style.cursor = cursor;
   },
 
   // Desplazamiento de cámara con teclado (se llama cada fotograma)
@@ -122,6 +151,12 @@ function clicIzquierdo(sx, sy, m, añadir) {
     reg.seleccionado = añadir ? !reg.seleccionado : true;
     return;
   }
+  // Con tropas seleccionadas, clic sobre un regimiento enemigo = ¡al ataque!
+  const enemigo = regimientoEn(sx, sy, m, 'enemigo');
+  if (enemigo && seleccionados().length) {
+    ordenarAtaque(seleccionados(), enemigo);
+    return;
+  }
   // Campamentos aliados (almenaras)
   if (J.fase === 'preparacion') {
     const k = MAPA.campamentos.find(k => Math.hypot(k.x - m.x, k.y - m.y) < 3);
@@ -137,7 +172,7 @@ function clicDerecho(sx, sy, m) {
   if (!sel.length) return;
   const enemigo = regimientoEn(sx, sy, m, 'enemigo');
   if (enemigo) {
-    sel.forEach(r => ordenarAtacar(r, enemigo));
+    ordenarAtaque(sel, enemigo);
     return;
   }
   if (sel.length === 1) { ordenarMover(sel[0], m.x, m.y); return; }
@@ -152,6 +187,12 @@ function clicDerecho(sx, sy, m) {
   const ancho = sel.reduce((s, r) => s + Math.ceil(r.vivos / r.datos.filas) * separacion(r.datos) + 1, 0);
   const px = -Math.sin(ang), py = Math.cos(ang);
   ordenarLinea(sel, { x: m.x - px * ancho / 2, y: m.y - py * ancho / 2 }, { x: m.x + px * ancho / 2, y: m.y + py * ancho / 2 });
+}
+
+// Lanza a los regimientos seleccionados contra un enemigo y lo marca en rojo un momento
+function ordenarAtaque(regs, enemigo) {
+  regs.forEach(r => ordenarAtacar(r, enemigo));
+  enemigo.marcadoHasta = J.t + 0.8;
 }
 
 function seleccionarEnCaja(caja, añadir) {
