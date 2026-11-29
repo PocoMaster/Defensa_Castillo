@@ -93,7 +93,8 @@ Cada regimiento es un bloque de soldados en filas. Cada soldado tiene su hueco e
 Reglas de combate:
 - **Cobertura:** quien está en la muralla recibe solo el 35 % del daño a distancia.
 - **Ventaja de altura:** tus soldados cuerpo a cuerpo en la muralla pegan ×1,5.
-- **Alturas:** el cuerpo a cuerpo solo es posible entre soldados a la misma altura.
+- **Alturas:** el cuerpo a cuerpo solo es posible entre soldados a la misma altura. Desde lo alto de la muralla solo atacan los tiradores (arqueros, ballesteros) y las torres; la infantería de arriba no puede golpear a quien está al pie del muro: solo lucha contra los enemigos que suben por escalas (y tira abajo las escalas vacías).
+- **Se ve quién está arriba:** los soldados en la muralla se dibujan un 15 % más grandes y con la sombra más desplazada (sensación de altura); con el zoom muy alejado llevan un borde claro. El estandarte y la tarjeta del regimiento muestran una insignia de muralla almenada cuando la mayoría está arriba, también en los regimientos enemigos que han conseguido subir.
 - **Escalas:** colocar una cuesta 5 s y subir 1,8 s por soldado. Un defensor cuerpo a cuerpo junto a una escala vacía la tira en 2,5 s; quien estuviera subiendo cae y se hace daño. Tras perder una escala tardan 10 s en traer otra.
 - **Moral:** un regimiento enemigo huye al quedarle el 20 % (fuera) o el 10 % (dentro del castillo). Si al ejército enemigo le queda menos del 25 % del total, o ya no tiene tropas de asalto, se retira entero.
 - **Tus tropas dentro del castillo** solo reaccionan a enemigos que hayan entrado: no salen por la puerta a perseguir a los de fuera (tendrías que ordenarlo tú).

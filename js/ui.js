@@ -58,12 +58,16 @@ const UI = {
   // ---------- Tarjetas de regimientos (abajo, como en Total War) ----------
   actualizarTarjetas() {
     const propios = J.regimientos.filter(r => r.bando === 'aliado');
-    const clave = propios.map(r => `${r.id}:${r.vivos}:${r.seleccionado ? 1 : 0}`).join('|');
+    const clave = propios.map(r => `${r.id}:${r.vivos}:${r.seleccionado ? 1 : 0}:${r.enLoAlto ? 1 : 0}`).join('|');
     if (clave === this.claveTarjetas) return;
     this.claveTarjetas = clave;
     this.el.tarjetas.innerHTML = propios.map((r, k) => {
       const f = r.vivos / r.maximo;
-      return `<button class="tarjeta-reg ${r.seleccionado ? 'activa' : ''} ${r.refuerzo ? 'refuerzo' : ''}" data-reg="${r.id}" title="${r.datos.nombre} (tecla ${k + 1})">
+      const muralla = !r.enLoAlto ? '' : r.datos.distancia
+        ? ' · En la muralla: dispara a los enemigos de abajo'
+        : ' · En la muralla: solo lucha contra los enemigos que suban por escalas (y las tira abajo)';
+      return `<button class="tarjeta-reg ${r.seleccionado ? 'activa' : ''} ${r.refuerzo ? 'refuerzo' : ''}" data-reg="${r.id}" title="${r.datos.nombre} (tecla ${k + 1})${muralla}">
+        ${r.enLoAlto ? '<span class="insignia-muralla" title="En la muralla">🧱</span>' : ''}
         <span class="icono-grande">${r.datos.icono}</span>
         <span class="nombre">${r.datos.nombre}</span>
         <span class="efectivos">${r.vivos}/${r.maximo}</span>
@@ -153,7 +157,8 @@ const UI = {
         <li><b>Victoria:</b> aguanta hasta que se acabe el tiempo ⏳ o haz huir al enemigo. <b>Derrota:</b> si toma la <b>plaza central</b> 🚩 (tiene que quedarse en ella sin defensores).</li>
         <li><b>Clic izquierdo</b> en un regimiento (o en su tarjeta/estandarte) para seleccionarlo. Arrastra para seleccionar varios.</li>
         <li><b>Clic derecho</b> en el suelo para moverlo, <b>en la muralla</b> para guarnecerla. <b>Arrastra con el derecho</b> para dibujar la línea de la formación. Con tropas seleccionadas el cursor se vuelve una <b>espada</b> sobre un enemigo: haz clic para atacarlo.</li>
-        <li>El enemigo trae <b>escalas</b> (tus soldados cuerpo a cuerpo en la muralla las tiran abajo) y <b>arietes</b>. Las <b>torres</b> disparan solas.</li>
+        <li><b>En lo alto de la muralla</b> (soldados más grandes y estandarte con 🧱) solo atacan los <b>arqueros y ballesteros</b>. La infantería de arriba solo lucha contra los enemigos que suban por <b>escalas</b>, y tira abajo las que nadie usa. Abajo, el cuerpo a cuerpo es solo entre los que están en el suelo.</li>
+        <li>El enemigo también trae <b>arietes</b> contra las puertas. Las <b>torres</b> disparan solas.</li>
         <li><b>Espacio</b> = pausa (puedes dar órdenes) · <b>WASD</b>/flechas o botón central = cámara · <b>rueda</b> = zoom · <b>1-9</b> = regimientos</li>
       </ul>
       <button class="boton-grande" id="btn-jugar">${progreso ? `Continuar: asedio ${progreso + 1}` : '¡A las murallas!'}</button>

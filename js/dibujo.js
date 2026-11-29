@@ -13,7 +13,7 @@ const COLORES = {
   refuerzo: '#3aa655', refuerzoOscuro: '#22703a',
   enemigo: '#d64541', enemigoOscuro: '#8f2a27',
   metal: '#c9ced6', madera: '#8b5a2b', maderaOscura: '#5b3a1e',
-  caballo: '#9a6b3f', oro: '#ffd23f', seleccion: '#ffe14d', objetivo: '#ff3b30',
+  caballo: '#9a6b3f', oro: '#ffd23f', seleccion: '#ffe14d', objetivo: '#ff3b30', enMuralla: '#d9d2c3',
 };
 
 function colorDe(reg) {
@@ -214,7 +214,8 @@ function dibujarSoldados(ctx) {
       if (reg.datos.especial === 'ariete') { dibujarAriete(ctx, s, oscuro); continue; }
       if (simple) {
         if (reg.seleccionado) circulo(ctx, s.x, s.y, s.datos.radio + 0.15, COLORES.seleccion, null);
-        circulo(ctx, s.x, s.y, s.datos.radio, color, null);
+        // En la muralla: borde claro para distinguirlos de los que están abajo
+        circulo(ctx, s.x, s.y, s.datos.radio, color, s.nivel === 1 ? COLORES.enMuralla : null, 0.12);
         continue;
       }
       dibujarSoldado(ctx, s, color, oscuro, reg.seleccionado);
@@ -226,13 +227,17 @@ function dibujarSoldado(ctx, s, color, oscuro, seleccionado) {
   const d = s.datos, r = d.radio, C = COLORES.contorno;
   ctx.save();
   ctx.translate(s.x, s.y);
+  // En lo alto de la muralla se dibujan algo más grandes y con la sombra más lejos: se ve que están "arriba"
+  const arriba = s.nivel === 1 && !s.subiendo;
   if (s.subiendo) ctx.scale(0.85, 0.85);
+  else if (arriba) ctx.scale(1.15, 1.15);
+  const sombra = arriba ? 0.22 : 0.06;
   ctx.rotate(s.ang);
   const emb = s.anim > 0 ? 0.15 : 0;   // embestida al atacar
 
   if (d.montado) {
     // Caballo visto desde arriba
-    ctx.beginPath(); ctx.ellipse(0.06, 0.08, r * 1.6, r * 0.8, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sombra, sombra * 1.3, r * 1.6, r * 0.8, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fill();
     if (seleccionado) { ctx.beginPath(); ctx.ellipse(0, 0, r * 1.7, r * 0.95, 0, 0, Math.PI * 2); ctx.strokeStyle = COLORES.seleccion; ctx.lineWidth = 0.12; ctx.stroke(); }
     ctx.beginPath(); ctx.ellipse(0, 0, r * 1.45, r * 0.65, 0, 0, Math.PI * 2);
     ctx.fillStyle = COLORES.caballo; ctx.fill(); ctx.strokeStyle = C; ctx.lineWidth = 0.06; ctx.stroke();
@@ -240,7 +245,7 @@ function dibujarSoldado(ctx, s, color, oscuro, seleccionado) {
     ctx.fill(); ctx.stroke();
     linea(ctx, -r * 1.4, 0, -r * 1.9, 0, '#5a3d22', 0.1);  // cola
   } else {
-    circulo(ctx, 0.05, 0.07, r, 'rgba(0,0,0,0.22)', null);
+    circulo(ctx, sombra, sombra * 1.3, r, arriba ? 'rgba(0,0,0,0.32)' : 'rgba(0,0,0,0.22)', null);
     if (seleccionado) circulo(ctx, 0, 0, r + 0.1, null, COLORES.seleccion, 0.1);
   }
 
@@ -337,6 +342,25 @@ function dibujarAyudas(ctx, t) {
 
 // ---------- Estandartes (en píxeles de pantalla, tamaño fijo) ----------
 
+// Insignia de "en la muralla": un trozo de muralla almenada junto al estandarte
+function dibujarInsigniaMuralla(ctx, x, y) {
+  const w = 16, h = 14, m = 4;   // ancho, alto y alto de las almenas
+  ctx.beginPath();
+  ctx.moveTo(x - w / 2, y + h / 2);
+  ctx.lineTo(x - w / 2, y - h / 2);
+  for (let k = 0; k < 3; k++) {   // tres almenas
+    const x0 = x - w / 2 + k * (w / 3);
+    ctx.lineTo(x0 + w / 6, y - h / 2);
+    ctx.lineTo(x0 + w / 6, y - h / 2 + m);
+    ctx.lineTo(x0 + w / 3, y - h / 2 + m);
+    if (k < 2) ctx.lineTo(x0 + w / 3, y - h / 2);
+  }
+  ctx.lineTo(x + w / 2, y + h / 2);
+  ctx.closePath();
+  ctx.fillStyle = COLORES.enMuralla; ctx.fill();
+  ctx.strokeStyle = COLORES.contorno; ctx.lineWidth = 2; ctx.stroke();
+}
+
 function dibujarEstandartes(ctx) {
   J.banderas = [];
   ctx.font = 'bold 12px "Trebuchet MS", sans-serif';
@@ -367,6 +391,7 @@ function dibujarEstandartes(ctx) {
     ctx.fillStyle = f > 0.5 ? '#5ad15a' : f > 0.25 ? '#f0c23b' : '#e5533d';
     ctx.fillRect(x - w / 2 + 1, y + h / 2 + 3, (w - 2) * f, 2);
     if (reg.huyendo) { ctx.fillStyle = '#fff'; ctx.fillText('🏳️', x + w / 2 + 8, y); }
+    if (reg.enLoAlto) dibujarInsigniaMuralla(ctx, x - w / 2 - 9, y);
     ctx.globalAlpha = 1;
     J.banderas.push({ reg, x: x - w / 2, y: y - h / 2, w, h });
   }

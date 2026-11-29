@@ -63,6 +63,12 @@ class Regimiento {
   }
 
   get vivos() { return this.soldados.length; }
+  // ¿Está (la mayoría del regimiento) en lo alto de la muralla?
+  get enLoAlto() {
+    let n = 0;
+    for (const s of this.soldados) if (s.nivel === 1 && !s.subiendo) n++;
+    return n > this.soldados.length / 2;
+  }
 
   centro() {
     let x = 0, y = 0;

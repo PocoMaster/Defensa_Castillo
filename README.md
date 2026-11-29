@@ -10,6 +10,7 @@ Juego de **defensa de asedios** inspirado en *Aldmark Calls for Aid* y en los as
 ## 🎮 Cómo se juega
 
 1. **Despliegue:** el enemigo ya está formado frente a tus murallas y lo ves entero (el panel lo resume por lados). Con el tiempo parado, coloca tus regimientos dentro de la zona azul: murallas, puertas, calles o la plaza. Puedes encender la **almenara** de un campamento aliado para que lleguen refuerzos a mitad de batalla.
+   - **En lo alto de la muralla** solo atacan arqueros y ballesteros. La infantería de arriba solo lucha cuerpo a cuerpo contra los enemigos que suban por escalas, y tira abajo las que nadie usa.
 2. **Batalla:** pulsa **⚔️ Comenzar batalla**. El enemigo apoya escalas, lleva arietes contra las puertas y busca la **plaza central** 🚩. Las torres disparan solas y tus soldados cuerpo a cuerpo tiran las escalas que nadie usa.
 3. **Victoria** si se acaba el tiempo ⏳ o el enemigo huye o muere. **Derrota** si toma la plaza (tiene que quedarse en ella sin defensores hasta llenar la barra) o si cae toda tu guarnición.
 4. Ganar te lleva al siguiente asedio. Hay 4: **Fuerte de Robledo → Castillo de Valdehorno → Gran castillo de Puertollano → Ciudadela de San Telmo** (doble muralla). El progreso se guarda en el navegador.
@@ -20,6 +21,7 @@ Juego de **defensa de asedios** inspirado en *Aldmark Calls for Aid* y en los as
 | Seleccionar varios | Arrastrar un recuadro · **Q** = todos · **1-9** = por número |
 | Mover / desplegar | Clic derecho en el suelo (en el despliegue aparecen allí al instante) |
 | Guarnecer la muralla | Clic derecho en la muralla |
+| ¿Quién está en la muralla? | Sus soldados se ven más grandes y con más sombra, y su estandarte y su tarjeta llevan una insignia de muralla 🧱 |
 | Atacar | Con tropas seleccionadas, pasa el ratón sobre un enemigo (el cursor se vuelve una espada ⚔️) y haz clic (izquierdo o derecho) |
 | Formar en línea | Arrastrar con el botón derecho |
 | Pausa (con órdenes) | **Espacio** |
