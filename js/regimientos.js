@@ -63,11 +63,17 @@ class Regimiento {
   }
 
   get vivos() { return this.soldados.length; }
-  // ¿Está (la mayoría del regimiento) en lo alto de la muralla?
-  get enLoAlto() {
+  // Cuántos de sus soldados están ya en lo alto de la muralla
+  get soldadosEnLoAlto() {
     let n = 0;
     for (const s of this.soldados) if (s.nivel === 1 && !s.subiendo) n++;
-    return n > this.soldados.length / 2;
+    return n;
+  }
+  // ¿Está en lo alto de la muralla? Los tuyos cuando lo está la mayoría;
+  // los enemigos en cuanto sube el primero (para ver enseguida la brecha)
+  get enLoAlto() {
+    const n = this.soldadosEnLoAlto;
+    return this.bando === 'enemigo' ? n > 0 : n > this.soldados.length / 2;
   }
 
   centro() {
