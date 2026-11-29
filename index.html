@@ -10,13 +10,14 @@
   <canvas id="lienzo"></canvas>
 
   <div id="barra-superior">
-    <div class="bloque" title="Torreón: si cae, pierdes">
-      <span class="icono">🏰</span>
-      <div class="barra"><div id="vida-torreon"></div></div>
-      <span id="texto-torreon"></span>
+    <div class="bloque" title="Asedio de la campaña">🏰 <span id="asedio"></span></div>
+    <div class="bloque" title="Plaza central: si el enemigo la toma del todo, pierdes">
+      <span class="icono">🚩</span>
+      <div class="barra"><div id="barra-plaza"></div></div>
+      <span id="texto-plaza"></span>
     </div>
+    <div class="bloque" title="Tiempo de batalla que queda: si llega a cero, ganas">⏳ <span id="reloj"></span></div>
     <div class="bloque" title="Puertas">🚪 <span id="puertas"></span></div>
-    <div class="bloque" title="Ronda">⚔️ <span id="ronda"></span></div>
     <div class="bloque botones">
       <button id="btn-pausa" title="Pausa (Espacio)">⏸</button>
       <button id="btn-velocidad" title="Velocidad">x1</button>

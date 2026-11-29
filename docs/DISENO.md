@@ -1,6 +1,6 @@
 # Documento de diseño — Defensa del Castillo
 
-*Versión 0.2 · noviembre 2026 · clon de* Aldmark Calls for Aid
+*Versión 0.3 · noviembre 2026 · inspirado en* Aldmark Calls for Aid *y en los asedios de la saga* Total War
 
 ## 1. Referencia: cómo funciona Aldmark Calls for Aid
 
@@ -18,48 +18,64 @@
 | Ritmo | Rondas de asalto en tiempo real, con pausa en la que se pueden dar órdenes. |
 | Progresión | Cada batalla da renombre, ganes o pierdas. Se gasta en la *Muster*: mejoras de unidades, tropas nuevas y fortificaciones. Es un roguelite con modo infinito. |
 
-## 2. Concepto del clon
+## 2. Concepto (v0.3): asedios estilo Total War
 
-Defiendes un castillo en el centro del mapa contra una serie de **asaltos**: no oleadas sueltas, sino un ejército que forma frente a tus murallas y ataca con un plan. Controlas **regimientos** (bloques de soldados en formación, como en Total War), no personajes sueltos.
+Ya no hay rondas. Cada nivel es **un asedio**: una única gran batalla, preparada como en Total War.
+
+1. **Despliegue:** el ejército enemigo ya está formado alrededor del castillo y se ve entero (por qué lados viene, con escalas, arietes, caballería…). Con el tiempo parado, colocas tus regimientos dentro de las murallas para responder a ese despliegue.
+2. **Batalla:** pulsas *Comenzar batalla* y empieza un único asalto en tiempo real (con pausa activa).
+3. **Resultado:** si ganas, pasas al siguiente asedio, en un castillo más grande y contra un ejército mayor.
 
 Pilares:
 1. **Ligero y compartible:** navegador, doble clic, sin instalaciones.
 2. **Fácil de modificar:** todos los números están en `js/config.js` y el código está en español y comentado.
-3. **El asedio como puzle en tiempo real:** dónde guarneces, a quién mandas fuera, cuándo llegan los refuerzos.
+3. **Leer al enemigo y desplegar en consecuencia:** el interés está en la preparación y en reaccionar a tiempo.
 4. **Legibilidad:** vista cenital, colores planos, estandartes claros encima de cada regimiento.
 
-## 3. Bucle de una partida
+## 3. Bucle de un asedio
 
 ```
-PREPARACIÓN (sin límite de tiempo, el mundo sigue vivo)
-  · Exploradores: por qué lados viene el enemigo y con qué
-  · Colocar regimientos (murallas, patio, campo abierto)
-  · Encender 1 almenara de un campamento aliado del mapa
+DESPLIEGUE (tiempo parado)
+  · El enemigo aparece formado: primera línea (escalas, arietes, asalto)
+    y segunda línea (arqueros, ballesteros, caballería)
+  · El panel resume su ejército por lados
+  · Colocas tus regimientos dentro de la zona azul (el recinto amurallado):
+    murallas, puertas, calles, plaza. Aparecen directamente en su sitio.
+  · Opcional: enciendes la almenara de un campamento aliado
         │
-RONDA: FORMACIÓN (25 s)
-  · El ejército enemigo entra por el borde del mapa y forma frente a la muralla
-  · Aún puedes recolocar tus tropas
+BATALLA (tiempo limitado: 4-7 min según el asedio)
+  · Cada regimiento enemigo cumple su rol (§6) y todos buscan la plaza
+  · Las torres disparan solas; llegan los refuerzos de la almenara
         │
-RONDA: ASALTO
-  · Cada regimiento enemigo cumple su rol (ver §6)
-  · Llegan los refuerzos de la almenara
-  · Termina cuando el enemigo es destruido o huye
-        │
-ENTRE RONDAS
-  · Puertas reparadas a medias, torreón +400
-  · Los regimientos recuperan el 30 % de sus bajas
-  · +10 de renombre
+RESULTADO
+  · Victoria → renombre y siguiente asedio (el progreso se guarda)
+  · Derrota → reintentar el mismo asedio
 ```
 
-**Derrota:** cae el torreón. **Victoria:** resistir las 5 rondas (+50 de renombre).
+**Victoria:** se acaba el tiempo, o el ejército enemigo es destruido o huye.
+**Derrota:** el enemigo **toma la plaza central** o cae toda tu guarnición.
 
-## 4. El castillo
+### La plaza central (punto de captura)
+- Círculo de 4 casillas de radio en el centro, con una bandera.
+- Si hay enemigos en ella y **ningún defensor**, la barra de captura sube (75 s para tomarla del todo).
+- Si hay de los dos bandos, queda **en disputa** y la barra se congela.
+- Si solo hay defensores, la barra baja el doble de rápido.
 
-- Muralla cuadrada de 20×20 casillas en el centro del mapa, con un adarve de 2 casillas de ancho.
-- 4 torres de esquina (también son adarve) y 4 puertas, una por lado (900 de vida cada una).
-- Patio interior y **torreón** central (4000 de vida). Si cae, pierdes.
-- **Dos alturas:** suelo y muralla. Desde el patio se sube al adarve por las escaleras interiores. Desde fuera solo se sube por escalas enemigas.
-- Tus tropas cruzan las puertas siempre (se abren para ellas). El enemigo solo cuando están rotas.
+## 4. La campaña: castillos que crecen
+
+| Asedio | Castillo | Murallas | Tu ejército | Enemigo | Tiempo |
+|---|---|---|---|---|---|
+| 1. Fuerte de Robledo | Fuerte pequeño, 1 puerta | 1 anillo (18×18) | 5 regimientos | 7 | 4:00 |
+| 2. Castillo de Valdehorno | 2 puertas, algunas casas | 1 anillo (24×24) | 6 | 10 | 5:00 |
+| 3. Gran castillo de Puertollano | 4 puertas, torres en cada lienzo, barrio | 1 anillo (30×30) | 8 | 15 | 6:00 |
+| 4. Ciudadela de San Telmo | Doble muralla | 2 anillos (38×38 y 20×20) | 10 | 22 | 7:00 |
+
+Elementos del castillo:
+- **Murallas** con adarve de 2 casillas. **Dos alturas:** suelo y muralla. Se sube por las escaleras desde el patio de *dentro* de esa muralla; desde fuera solo por escalas enemigas.
+- **Torres** en las esquinas (y a mitad de lienzo en los castillos grandes). Disparan solas al enemigo más cercano (alcance 15) salvo que haya enemigos encima.
+- **Puertas** (1500 de vida). Tus tropas las cruzan siempre; el enemigo solo cuando están rotas.
+- **Casas:** obstáculos que forman calles. Nunca bloquean las avenidas de las puertas, la plaza ni las escaleras.
+- **Ciudadela:** si cae la muralla exterior, el enemigo queda en el patio entre murallas y tiene que asaltar la interior (escalas otra vez o arietes contra las puertas interiores).
 
 ## 5. Regimientos
 
@@ -76,31 +92,36 @@ Cada regimiento es un bloque de soldados en filas. Cada soldado tiene su hueco e
 
 Reglas de combate:
 - **Cobertura:** quien está en la muralla recibe solo el 35 % del daño a distancia.
+- **Ventaja de altura:** tus soldados cuerpo a cuerpo en la muralla pegan ×1,5.
 - **Alturas:** el cuerpo a cuerpo solo es posible entre soldados a la misma altura.
-- **Escalas:** un soldado sube cada 1,4 s por escala. Si un defensor cuerpo a cuerpo está junto a una escala vacía, la tira en 2,5 s. Si la tira mientras alguien sube, ese soldado cae y se hace daño.
-- **Moral:** un regimiento enemigo fuera de las murallas huye al quedarle el 30 % de sus soldados.
+- **Escalas:** colocar una cuesta 5 s y subir 1,8 s por soldado. Un defensor cuerpo a cuerpo junto a una escala vacía la tira en 2,5 s; quien estuviera subiendo cae y se hace daño. Tras perder una escala tardan 10 s en traer otra.
+- **Moral:** un regimiento enemigo huye al quedarle el 20 % (fuera) o el 10 % (dentro del castillo). Si al ejército enemigo le queda menos del 25 % del total, o ya no tiene tropas de asalto, se retira entero.
+- **Tus tropas dentro del castillo** solo reaccionan a enemigos que hayan entrado: no salen por la puerta a perseguir a los de fuera (tendrías que ordenarlo tú).
 
 ## 6. El asalto enemigo (IA)
 
-Cada regimiento enemigo tiene un **rol**, definido en `config.js` para cada ronda:
+Cada regimiento enemigo tiene un **rol**, definido en `config.js` para cada asedio:
 
 | Rol | Comportamiento |
 |---|---|
-| `escala` | Se pega a la muralla y mantiene apoyadas N escalas; el resto sube y va a por el torreón. Si le tiran una escala, vuelve a intentarlo a los 6 s. |
-| `ariete` | Va a la puerta de su lado y la golpea hasta romperla; luego se retira. |
-| `apoyo` | Tiradores que se colocan a tiro de la muralla y disparan a los defensores. |
-| `asalto` | Espera formado hasta que hay un camino al torreón (puerta rota o escalas) y entra. |
-| `jinetes` | Cazan a tus regimientos fuera de las murallas; si una puerta cae, cargan hacia dentro. |
+| `escala` | Se pega a la muralla de su lado y mantiene apoyadas N escalas; el resto sube y avanza hacia la plaza. En la ciudadela repite la operación con la muralla interior. |
+| `ariete` | Va a la puerta de su lado (o a la más cercana a la que pueda llegar) y la golpea hasta romperla. Si hay muralla interior, sigue hacia sus puertas. Si no le quedan puertas, se retira. |
+| `apoyo` | Tiradores que se colocan a tiro de la muralla exterior y disparan a los defensores. |
+| `asalto` | Espera formado hasta que hay un camino (puerta rota o escalas) y avanza recinto a recinto hacia la plaza. |
+| `jinetes` | Cazan a tus regimientos fuera de las murallas; si se abre una brecha sin escalas, cargan hacia la plaza. |
 
-Si no quedan tropas de asalto (escala, asalto o ariete), el resto del ejército se retira.
+Al llegar a la plaza, los soldados se reparten por ella para tomarla.
 
 ## 7. Almenaras
 
-- En el mapa hay 4 campamentos aliados (con tiendas y un estandarte verde), elegidos al azar de una lista.
-- En cada preparación puedes encender la almenara de **uno**. Sus regimientos llegan a mitad de la ronda siguiente, tras un retraso de 0,9 s por casilla de distancia.
-- Los refuerzos (en verde) se quedan contigo el resto de la partida. Cada campamento solo acude una vez.
+- En el mapa hay 3 campamentos aliados, elegidos al azar de una lista.
+- Durante el despliegue puedes encender la almenara de **uno**. Sus regimientos llegan durante la batalla, tras un retraso de 2 s por casilla de distancia, y marchan hacia la puerta exterior más cercana. Tú decides después qué hacen.
 
-## 8. Decisiones técnicas
+## 8. Controles
+
+Seleccionar con clic izquierdo o recuadro; mover con clic derecho; guarnecer con clic derecho en la muralla; formar en línea arrastrando con el derecho; atacar con el cursor de espada; pausa activa con Espacio; velocidad x1/x2/x3.
+
+## 9. Decisiones técnicas
 
 | Decisión | Motivo |
 |---|---|
@@ -110,22 +131,27 @@ Si no quedan tropas de asalto (escala, asalto o ariete), el resto del ejército 
 | Rejilla espacial | Para encontrar enemigos cercanos sin comparar todos contra todos. |
 | Terreno dibujado una vez en un lienzo aparte | Rendimiento: cada fotograma solo se dibujan las cosas que se mueven. |
 | Regimientos amigos se atraviesan al marchar | Como en Total War; evita atascos en el patio. |
+| «Zona» por casilla (nº de murallas que la rodean) | Permite varios anillos de muralla: las escaleras solo unen una muralla con el patio de su interior, y la IA sabe en qué recinto está. |
+| Despliegue con el tiempo parado | Las órdenes colocan al regimiento al instante, como en Total War; la simulación no corre hasta «Comenzar batalla». |
 
-## 9. Hoja de ruta
+## 10. Hoja de ruta
 
-### v0.2 — Clon base ✅
-Mapa cenital procedural, castillo central, 6 tipos de tropa, escalas, arietes, almenaras, 5 rondas, controles estilo Total War, pausa activa y renombre guardado.
+### v0.2 — Clon base de Aldmark ✅
+Mapa cenital procedural, castillo central, 6 tipos de tropa, escalas, arietes, almenaras, rondas, controles estilo Total War, pausa activa y renombre guardado. Cursor de espada para atacar.
 
-### v0.3 — Asedio completo
-- Torres de asedio (puente ancho al adarve) y catapultas (dañan muralla y torres; abren brechas).
+### v0.3 — Asedios estilo Total War ✅
+Campaña de 4 asedios con castillos que crecen (hasta la ciudadela de doble muralla), despliegue viendo al enemigo, una batalla por asedio con temporizador, plaza central como punto de captura, torres que disparan, casas y calles, progreso guardado.
+
+### v0.4 — Máquinas de asedio y profundidad táctica
+- Torres de asedio (puente ancho al adarve) y catapultas (dañan murallas y abren brechas).
+- Despliegue enemigo con variaciones aleatorias para que cada intento sea distinto.
 - Intercambio automático de filas en la muralla: los tiradores se retiran cuando sube el enemigo.
-- Monjes (curan o dan moral).
+- Aceite hirviendo sobre las puertas y monjes (curan o dan moral).
 - Sonidos simples: cuerno de asalto, choques, flechas.
 
-### v0.4 — Roguelite
+### v0.5 — Campaña con consecuencias
 - **Muster:** gastar renombre en mejoras permanentes (más soldados, puertas reforzadas, nuevos tipos de tropa…).
-- Varios niveles con mapas cada vez más grandes.
-- Exploración real: niebla de guerra entre rondas y campamentos por descubrir.
+- Los veteranos que sobreviven pasan al siguiente asedio.
 - Líneas de suministro enemigas que se pueden cortar.
 
 ### v1.0 — Para picarse con amigos
@@ -133,7 +159,7 @@ Mapa cenital procedural, castillo central, 6 tipos de tropa, escalas, arietes, a
 - Semilla compartida para retos con el mismo mapa.
 - Mejor soporte táctil (zoom con dos dedos, panel plegable).
 
-## 10. Notas de equilibrio
+## 11. Notas de equilibrio
 
-- Un bot que solo guarnece los lados atacados y no da más órdenes llega a la ronda 5 y pierde ahí. Un jugador que mueve tropas, usa la caballería contra los arietes y elige bien las almenaras debería poder ganar. Falta confirmarlo jugando.
-- Valores a vigilar en `config.js`: `vidaTorreon`, `coberturaMuro`, `tiempoDerribarEscala`, `moralHuida` y el tamaño de las rondas 4 y 5.
+- Probado con bots: un bot que guarnece los lados atacados, deja una reserva en la plaza y la manda a contraatacar cuando el enemigo entra gana los asedios 1-3 en 1,5-3 minutos y pierde la ciudadela. Un bot totalmente pasivo los pierde todos. Falta confirmarlo jugando.
+- Valores a vigilar en `config.js`: `tiempoCaptura`, `bonusDefensorMuro`, `tiempoColocarEscala`, `moralHuida`, `moralEjercito`, `vidaPuerta`, `torres` y el tamaño de cada ejército enemigo.

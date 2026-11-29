@@ -18,33 +18,41 @@ Casi todo el equilibrio del juego está ahí, con comentarios. Algunos ejemplos:
 // Arqueros con más alcance
 arqueros: { ..., alcance: 16, ... },
 
-// Torreón más duro
-castillo: { ..., vidaTorreon: 6000, ... },
+// Que al enemigo le cueste más tomar la plaza
+castillo: { ..., tiempoCaptura: 120, ... },
 
-// Empezar con más tropas
-ejercitoInicial: ['infanteria', 'infanteria', 'lanceros', 'arqueros', 'arqueros', 'caballeria', 'ballesteros'],
+// Empezar el asedio 1 con más tropas
+guarnicion: ['infanteria', 'infanteria', 'lanceros', 'arqueros', 'arqueros', 'caballeria'],
 
-// Añadir un regimiento con escalas a la ronda 2 por el sur
+// Añadir un regimiento con escalas al asedio 2 por el sur
 { tipo: 'infanteria', rol: 'escala', lado: 'sur', escalas: 3 },
 ```
 
-### Añadir una ronda nueva
+### Añadir un asedio nuevo
 
-Copia uno de los bloques `{ regimientos: [ ... ] },` de la lista `rondas` y pégalo al final. Cada regimiento lleva `tipo` (de la lista `tropas`), `rol` (`escala`, `ariete`, `apoyo`, `asalto`, `jinetes`) y `lado` (`norte`, `sur`, `este`, `oeste`). El juego cuenta las rondas solo.
+Copia uno de los bloques `{ nombre: ..., murallas: [...], ... },` de la lista `asedios` y pégalo donde quieras (el orden de la lista es el orden de la campaña). Lo que puedes cambiar:
+
+- `murallas`: lista de anillos, del exterior al interior. Cada uno con `mitad` (la mitad del lado), `puertas` (lados con puerta) y, si quieres, `torresIntermedias: true`. Para una triple muralla, pon tres anillos (deja al menos 9 casillas de diferencia de `mitad` entre uno y otro).
+- `casas`: de 0 (ninguna) a 1 (todas las parcelas posibles).
+- `tiempoBatalla`: segundos que hay que aguantar.
+- `guarnicion`: tus regimientos.
+- `enemigos`: cada regimiento lleva `tipo` (de la lista `tropas`), `rol` (`escala`, `ariete`, `apoyo`, `asalto`, `jinetes`) y `lado` (`norte`, `sur`, `este`, `oeste`). Los arietes conviene ponerlos en un lado con puerta.
+
+El mapa se hace del tamaño justo para el castillo (`margenX`/`margenY` en `mapa`).
 
 ### Añadir un campamento aliado
 
-Añade una entrada a `almenaras.plantillas` con un nombre y su lista de tropas. Cada partida elige 4 al azar (`numeroCampamentos`).
+Añade una entrada a `almenaras.plantillas` con un nombre y su lista de tropas. Cada asedio elige 3 al azar (`numeroCampamentos`).
 
 ### Añadir un tipo de tropa nuevo
 
 1. Copia una tropa en `tropas` con otra clave, por ejemplo `piqueros: { ... }`.
 2. Para su aspecto, pon en `arma` uno que ya exista (`'espada'`, `'lanza'`, `'arco'`, `'ballesta'`) o añade uno nuevo en la función `dibujarSoldado` de `js/dibujo.js`.
-3. Úsala en `ejercitoInicial`, en un campamento o en una ronda enemiga.
+3. Úsala en una `guarnicion`, en un campamento o en un ejército enemigo.
 
 ### Otro mapa
 
-Cambia `mapa.semilla`: los bosques y los campamentos salen distintos.
+Cambia `mapa.semilla`: los bosques, las casas y los campamentos salen distintos.
 
 ## 3. Chuleta Python → JavaScript
 
@@ -95,11 +103,11 @@ while True:            ->  function bucle() { ... requestAnimationFrame(bucle) }
     dibujar()          ->  principal.js: dibujar()
 ```
 
-- **Estado de la partida:** el objeto global `J` de `juego.js` (ronda, regimientos, proyectiles…).
+- **Estado de la partida:** el objeto global `J` de `juego.js` (fase, asedio, regimientos, captura de la plaza…).
 - **El mundo:** una rejilla de casillas (`mapa.js`). Cada casilla tiene un tipo (`T.HIERBA`, `T.MURO`, `T.PUERTA`…).
 - **Regimientos y soldados:** clases `Regimiento` y `Soldado` en `regimientos.js`. Cada soldado tiene un `hueco` en la formación.
 - **Comportamiento:** `ia.js` decide qué hace cada regimiento (cada 0,4 s) y `combate.js` qué hace cada soldado (cada fotograma).
 - **Caminos:** `caminos.js` calcula un "campo de flujo": la distancia de cada casilla al destino. El soldado solo va a la casilla vecina con menor distancia.
 - **Aspecto:** `dibujo.js`. Cambiar un color en `COLORES` cambia todo el juego.
 
-> Truco en la consola (F12): `J.ronda = 3` salta a la ronda 4 en la siguiente preparación; `MAPA.torreon.vida = 99999` hace el torreón casi invencible para probar.
+> Trucos en la consola (F12): `UI.irAAsedio(3)` salta a la ciudadela; `J.captura = 0` vacía la barra de captura de la plaza; `CONFIG.castillo.tiempoCaptura = 9999` hace la plaza casi imposible de tomar para probar.

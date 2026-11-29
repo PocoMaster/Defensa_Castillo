@@ -12,35 +12,43 @@
 const CONFIG = {
 
   mapa: {
-    ancho: 96,
-    alto: 72,
-    semilla: 3,          // cambia el número para otro mapa (bosques, campamentos aliados...)
+    semilla: 3,          // cambia el número para otros mapas (bosques, casas, campamentos...)
     pxPorCasilla: 14,    // tamaño de una casilla con zoom 1
     densidadBosque: 0.55,
+    margenX: 30,         // casillas de campo entre la muralla exterior y el borde (izq./der.)
+    margenY: 24,         // casillas de campo entre la muralla exterior y el borde (arriba/abajo)
   },
 
   castillo: {
-    mitad: 10,           // la muralla mide 2*mitad casillas de lado (exterior)
     grosorMuro: 2,       // casillas de ancho del adarve (el pasillo de la muralla)
     anchoPuerta: 4,
-    mitadTorreon: 3,     // edificio central (si cae, pierdes)
-    vidaTorreon: 4000,
-    vidaPuerta: 900,
-    reparacionPuertaEntreRondas: 0.5,   // fracción de la vida que recupera una puerta rota
-    reparacionTorreonEntreRondas: 400,
+    vidaPuerta: 1500,
+    radioPlaza: 4,       // la plaza central: si el enemigo la toma, pierdes
+    tiempoCaptura: 75,   // segundos que el enemigo tiene que tenerla SIN defensores para tomarla
+    recuperacionCaptura: 2,  // tus tropas la recuperan este nº de veces más rápido
+  },
+
+  // Las torres de la muralla disparan solas a los enemigos cercanos
+  torres: {
+    alcance: 15,
+    cadencia: 2.4,       // segundos entre disparos
+    daño: 9,
+    precision: 0.55,
   },
 
   combate: {
     bonusAlcanceMuro: 1.3,     // los tiradores en la muralla llegan más lejos
     coberturaMuro: 0.35,       // daño a distancia que recibe quien está en la muralla (0.35 = 35%)
-    tiempoColocarEscala: 3,
-    tiempoSubir: 1.4,          // segundos que tarda un soldado en subir por una escala
+    tiempoColocarEscala: 5,
+    tiempoSubir: 1.8,          // segundos que tarda un soldado en subir por una escala
     tiempoDerribarEscala: 2.5, // defensores junto a una escala vacía la tiran abajo
-    recargaEscala: 6,          // tras perder una escala, tardan esto en colocar otra
-    moralHuida: 0.3,           // un regimiento enemigo huye al quedarle este % de soldados
+    recargaEscala: 10,         // tras perder una escala, tardan esto en colocar otra
+    bonusDefensorMuro: 1.5,    // tus soldados cuerpo a cuerpo en la muralla pegan más fuerte (ventaja de altura)
+    moralHuida: 0.2,           // un regimiento enemigo FUERA de las murallas huye con este % de soldados
+    moralHuidaDentro: 0.1,     // ...y DENTRO del castillo aguanta hasta este %
+    moralEjercito: 0.25,       // si al ejército enemigo le queda este % del total, huye entero
     radioReaccion: 2.5,        // un soldado defiende su puesto contra enemigos a esta distancia
     aggroRegimiento: 7,        // un regimiento en campo abierto ataca enemigos a esta distancia
-    reposicionEntreRondas: 0.3, // % de bajas que recupera un regimiento entre rondas
   },
 
   // ---------------------------------------------------------------
@@ -86,91 +94,141 @@ const CONFIG = {
     },
   },
 
-  // Tu ejército al empezar (se coloca en el patio del castillo)
-  ejercitoInicial: ['infanteria', 'infanteria', 'lanceros', 'arqueros', 'arqueros', 'caballeria'],
-
   // ---------------------------------------------------------------
-  //  ALMENARAS: por el mapa hay campamentos aliados. Entre rondas
-  //  enciendes la almenara de UNO y sus tropas llegan durante la
-  //  siguiente ronda. Tardan más cuanto más lejos están.
-  //  Los aliados se quedan contigo el resto del asedio.
+  //  ALMENARAS: por el mapa hay campamentos aliados. Durante el
+  //  despliegue puedes encender la almenara de UNO y sus tropas
+  //  llegarán en mitad de la batalla. Tardan más cuanto más lejos están.
   // ---------------------------------------------------------------
   almenaras: {
-    numeroCampamentos: 4,
-    porRonda: 1,
-    segundosPorCasilla: 0.9,   // retraso = distancia al castillo * esto
+    numeroCampamentos: 3,
+    porAsedio: 1,
+    segundosPorCasilla: 2,     // retraso = distancia al castillo * esto
     plantillas: [
       { nombre: 'Aldea de Robledo', tropas: ['infanteria', 'arqueros'] },
       { nombre: 'Señorío de Valdehorno', tropas: ['caballeria', 'caballeria'] },
-      { nombre: 'Monasterio de San Telmo', tropas: ['lanceros', 'infanteria', 'infanteria'] },
+      { nombre: 'Monasterio de San Telmo', tropas: ['lanceros', 'infanteria'] },
       { nombre: 'Villa de Puertollano', tropas: ['ballesteros', 'arqueros'] },
       { nombre: 'Fortín del Paso', tropas: ['infanteria', 'lanceros', 'ballesteros'] },
     ],
   },
 
   // ---------------------------------------------------------------
-  //  RONDAS DE ASALTO
-  //  Cada ronda el enemigo forma su ejército frente a uno o varios
-  //  lados del castillo y asalta. Roles:
-  //    escala  -> lleva escalas, las apoya en la muralla y sube
-  //    ariete  -> va a por la puerta de ese lado
-  //    apoyo   -> tiradores que disparan a la muralla
-  //    asalto  -> espera una brecha (puerta rota o escalas) y entra
-  //    jinetes -> caza tus tropas fuera de la muralla o carga por la puerta rota
+  //  ASEDIOS (la campaña). Cada uno es UNA gran batalla.
+  //
+  //  murallas: lista de anillos, del EXTERIOR al INTERIOR.
+  //     mitad   -> la muralla mide 2*mitad casillas de lado
+  //     puertas -> en qué lados hay puerta ('norte', 'sur', 'este', 'oeste')
+  //     torresIntermedias -> torres extra a mitad de cada lienzo de muralla
+  //  casas: densidad de casas dentro del recinto interior (0 = ninguna)
+  //  tiempoBatalla: si resistes este tiempo, ganas
+  //  guarnicion: tu ejército
+  //  enemigos: su ejército. Roles:
+  //     escala  -> lleva escalas, las apoya en la muralla y sube
+  //     ariete  -> va a por la puerta (de su lado, o la más cercana)
+  //     apoyo   -> tiradores que disparan a la muralla
+  //     asalto  -> espera una brecha (puerta rota o escalas) y entra
+  //     jinetes -> caza tus tropas fuera de la muralla o carga por la brecha
   // ---------------------------------------------------------------
-  rondas: [
-    { regimientos: [
-      { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
-      { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
-      { tipo: 'arqueros', rol: 'apoyo', lado: 'este' },
-    ]},
-    { regimientos: [
-      { tipo: 'infanteria', rol: 'escala', lado: 'norte', escalas: 3 },
-      { tipo: 'ariete', rol: 'ariete', lado: 'norte' },
-      { tipo: 'infanteria', rol: 'asalto', lado: 'norte' },
-      { tipo: 'arqueros', rol: 'apoyo', lado: 'norte' },
-      { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
-    ]},
-    { regimientos: [
-      { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
-      { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
-      { tipo: 'arqueros', rol: 'apoyo', lado: 'este' },
-      { tipo: 'ariete', rol: 'ariete', lado: 'sur' },
-      { tipo: 'lanceros', rol: 'asalto', lado: 'sur' },
-      { tipo: 'caballeria', rol: 'jinetes', lado: 'sur' },
-      { tipo: 'ballesteros', rol: 'apoyo', lado: 'sur' },
-    ]},
-    { regimientos: [
-      { tipo: 'infanteria', rol: 'escala', lado: 'oeste', escalas: 4 },
-      { tipo: 'infanteria', rol: 'escala', lado: 'oeste', escalas: 4 },
-      { tipo: 'ariete', rol: 'ariete', lado: 'oeste' },
-      { tipo: 'arqueros', rol: 'apoyo', lado: 'oeste' },
-      { tipo: 'infanteria', rol: 'escala', lado: 'norte', escalas: 3 },
-      { tipo: 'ariete', rol: 'ariete', lado: 'norte' },
-      { tipo: 'ballesteros', rol: 'apoyo', lado: 'norte' },
-      { tipo: 'caballeria', rol: 'jinetes', lado: 'norte' },
-      { tipo: 'infanteria', rol: 'asalto', lado: 'norte' },
-    ]},
-    { regimientos: [
-      { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 4 },
-      { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 4 },
-      { tipo: 'ariete', rol: 'ariete', lado: 'este' },
-      { tipo: 'arqueros', rol: 'apoyo', lado: 'este' },
-      { tipo: 'ballesteros', rol: 'apoyo', lado: 'este' },
-      { tipo: 'lanceros', rol: 'asalto', lado: 'este' },
-      { tipo: 'infanteria', rol: 'escala', lado: 'sur', escalas: 4 },
-      { tipo: 'ariete', rol: 'ariete', lado: 'sur' },
-      { tipo: 'arqueros', rol: 'apoyo', lado: 'sur' },
-      { tipo: 'caballeria', rol: 'jinetes', lado: 'sur' },
-      { tipo: 'caballeria', rol: 'jinetes', lado: 'norte' },
-      { tipo: 'infanteria', rol: 'escala', lado: 'norte', escalas: 3 },
-      { tipo: 'infanteria', rol: 'asalto', lado: 'norte' },
-    ]},
+  asedios: [
+    {
+      nombre: 'Fuerte de Robledo',
+      descripcion: 'Una empalizada de piedra con una sola puerta. Una avanzadilla enemiga quiere tomarla.',
+      murallas: [{ mitad: 9, puertas: ['sur'] }],
+      casas: 0,
+      tiempoBatalla: 240,
+      guarnicion: ['infanteria', 'infanteria', 'lanceros', 'arqueros', 'arqueros'],
+      enemigos: [
+        { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
+        { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'este' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 2 },
+        { tipo: 'ariete', rol: 'ariete', lado: 'sur' },
+        { tipo: 'infanteria', rol: 'asalto', lado: 'sur' },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'sur' },
+      ],
+    },
+    {
+      nombre: 'Castillo de Valdehorno',
+      descripcion: 'Un castillo con dos puertas. El enemigo llega por el norte y el oeste con caballería.',
+      murallas: [{ mitad: 12, puertas: ['norte', 'sur'] }],
+      casas: 0.3,
+      tiempoBatalla: 300,
+      guarnicion: ['infanteria', 'infanteria', 'lanceros', 'arqueros', 'arqueros', 'caballeria'],
+      enemigos: [
+        { tipo: 'ariete', rol: 'ariete', lado: 'norte' },
+        { tipo: 'infanteria', rol: 'asalto', lado: 'norte' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'norte', escalas: 3 },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'norte' },
+        { tipo: 'caballeria', rol: 'jinetes', lado: 'norte' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'oeste', escalas: 3 },
+        { tipo: 'infanteria', rol: 'escala', lado: 'oeste', escalas: 3 },
+        { tipo: 'lanceros', rol: 'escala', lado: 'oeste', escalas: 2 },
+        { tipo: 'ballesteros', rol: 'apoyo', lado: 'oeste' },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'oeste' },
+      ],
+    },
+    {
+      nombre: 'Gran castillo de Puertollano',
+      descripcion: 'Cuatro puertas, torres en cada lienzo y un barrio de casas. Dos ejércitos atacan a la vez.',
+      murallas: [{ mitad: 15, puertas: ['norte', 'sur', 'este', 'oeste'], torresIntermedias: true }],
+      casas: 0.5,
+      tiempoBatalla: 360,
+      guarnicion: ['infanteria', 'infanteria', 'infanteria', 'lanceros', 'arqueros', 'arqueros', 'ballesteros', 'caballeria'],
+      enemigos: [
+        { tipo: 'ariete', rol: 'ariete', lado: 'este' },
+        { tipo: 'lanceros', rol: 'asalto', lado: 'este' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
+        { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'este' },
+        { tipo: 'ballesteros', rol: 'apoyo', lado: 'este' },
+        { tipo: 'ariete', rol: 'ariete', lado: 'sur' },
+        { tipo: 'infanteria', rol: 'asalto', lado: 'sur' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'sur', escalas: 3 },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'sur' },
+        { tipo: 'caballeria', rol: 'jinetes', lado: 'sur' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'norte', escalas: 3 },
+        { tipo: 'infanteria', rol: 'escala', lado: 'norte', escalas: 3 },
+        { tipo: 'infanteria', rol: 'asalto', lado: 'norte' },
+        { tipo: 'ballesteros', rol: 'apoyo', lado: 'norte' },
+      ],
+    },
+    {
+      nombre: 'Ciudadela de San Telmo',
+      descripcion: 'Doble muralla: si cae la exterior, aún puedes resistir tras la interior. El rey enemigo lo lanza todo.',
+      murallas: [
+        { mitad: 19, puertas: ['norte', 'sur', 'este', 'oeste'], torresIntermedias: true },
+        { mitad: 10, puertas: ['norte', 'sur'] },
+      ],
+      casas: 0.5,
+      tiempoBatalla: 420,
+      guarnicion: ['infanteria', 'infanteria', 'infanteria', 'lanceros', 'lanceros', 'arqueros', 'arqueros', 'arqueros', 'ballesteros', 'caballeria'],
+      enemigos: [
+        { tipo: 'ariete', rol: 'ariete', lado: 'norte' },
+        { tipo: 'infanteria', rol: 'asalto', lado: 'norte' },
+        { tipo: 'lanceros', rol: 'asalto', lado: 'norte' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'norte', escalas: 3 },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'norte' },
+        { tipo: 'ballesteros', rol: 'apoyo', lado: 'norte' },
+        { tipo: 'caballeria', rol: 'jinetes', lado: 'norte' },
+        { tipo: 'ariete', rol: 'ariete', lado: 'oeste' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'oeste', escalas: 3 },
+        { tipo: 'infanteria', rol: 'escala', lado: 'oeste', escalas: 3 },
+        { tipo: 'infanteria', rol: 'asalto', lado: 'oeste' },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'oeste' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'sur', escalas: 3 },
+        { tipo: 'lanceros', rol: 'asalto', lado: 'sur' },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'sur' },
+        { tipo: 'caballeria', rol: 'jinetes', lado: 'sur' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'sur', escalas: 3 },
+        { tipo: 'ariete', rol: 'ariete', lado: 'este' },
+        { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
+        { tipo: 'infanteria', rol: 'escala', lado: 'este', escalas: 3 },
+        { tipo: 'infanteria', rol: 'asalto', lado: 'este' },
+        { tipo: 'arqueros', rol: 'apoyo', lado: 'este' },
+      ],
+    },
   ],
 
-  // Segundos que el enemigo espera formado antes de lanzar el asalto
-  esperaAntesDelAsalto: 25,
-
   // Renombre (se guarda entre partidas; servirá para las mejoras)
-  renombre: { porRonda: 10, porVictoria: 50, porCadaBajas: 10 /* 1 punto por cada 10 enemigos */ },
+  renombre: { porVictoria: 30, porCadaBajas: 10 /* 1 punto por cada 10 enemigos */, porSegundoSobrante: 0.1 },
 };

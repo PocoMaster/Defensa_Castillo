@@ -129,6 +129,12 @@ function asignarHuecos(reg, huecos, bando) {
 // Mover un regimiento a un punto. Si el punto es la muralla (y es aliado), la guarnece.
 function ordenarMover(reg, x, y, ang = null, ancho = null) {
   const celda = MAPA.celda(x, y);
+  // Durante el despliegue solo se puede colocar a las tropas dentro de las murallas
+  const desplegando = J.fase === 'despliegue' && reg.bando === 'aliado';
+  if (desplegando && (celda < 0 || MAPA.zona[celda] === 0)) {
+    UI.mensaje('Durante el despliegue solo puedes colocar tropas dentro de las murallas');
+    return;
+  }
   if (reg.bando === 'aliado' && celda >= 0 && MAPA.esMuro(MAPA.tipo[celda]) && !reg.datos.montado && !reg.datos.especial) {
     guarnecer(reg, celda);
     return;
@@ -142,7 +148,7 @@ function ordenarMover(reg, x, y, ang = null, ancho = null) {
   const bando = reg.bando === 'aliado' ? 'aliado' : (reg.datos.montado ? 'jinete' : 'enemigo');
   const huecos = huecosFormacion(reg.vivos, x, y, ang, reg.datos.filas, separacion(reg.datos), ancho)
     .map(h => {
-      const i = CAMINOS.celdaValida(h.x, h.y, bando, 0);
+      const i = CAMINOS.celdaValida(h.x, h.y, bando, 0, desplegando);
       if (i === MAPA.celda(h.x, h.y)) return h;
       const c = MAPA.centroDe(i);
       return { x: c.x + aleatorioEntre(-0.2, 0.2), y: c.y + aleatorioEntre(-0.2, 0.2) };
@@ -150,6 +156,18 @@ function ordenarMover(reg, x, y, ang = null, ancho = null) {
   asignarHuecos(reg, huecos, bando);
   reg.orden = { tipo: 'mover', x, y };
   reg.objetivoReg = null;
+  if (desplegando) colocarAlInstante(reg);
+}
+
+// En el despliegue los regimientos aparecen directamente en su sitio (como en Total War)
+function colocarAlInstante(reg) {
+  for (const s of reg.soldados) {
+    s.x = s.hueco.x; s.y = s.hueco.y;
+    s.nivel = MAPA.nivelEn(s.x, s.y);
+    s.ang = reg.ang;
+    s.moviendose = false;
+  }
+  reg.orden = { tipo: 'mantener' };
 }
 
 // Coloca el regimiento a lo largo del adarve (una casilla por soldado)
@@ -176,12 +194,14 @@ function guarnecer(reg, celdaInicial) {
   }
   const huecos = elegidas.map(i => MAPA.centroDe(i));
   asignarHuecos(reg, huecos, 'aliado');
-  // Mirando hacia fuera del castillo
+  // Mirando hacia fuera del castillo (hacia el lado de la muralla pulsado)
   const c = MAPA.centroDe(celdaInicial);
-  reg.ang = Math.atan2(c.y - MAPA.centro.y, c.x - MAPA.centro.x);
+  const dx = c.x - MAPA.centro.x, dy = c.y - MAPA.centro.y;
+  reg.ang = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : Math.PI) : (dy > 0 ? Math.PI / 2 : -Math.PI / 2);
   reg.enMuro = true;
   reg.orden = { tipo: 'mover', x: c.x, y: c.y };
   reg.objetivoReg = null;
+  if (J.fase === 'despliegue') colocarAlInstante(reg);
 }
 
 function ordenarAtacar(reg, objetivo) {

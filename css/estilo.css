@@ -50,7 +50,7 @@ button:disabled { opacity: 0.55; cursor: default; }
 .bloque { display: flex; align-items: center; gap: 6px; }
 .icono { font-size: 20px; }
 .barra { width: 140px; height: 14px; border: 2px solid var(--contorno); border-radius: 8px; background: #555; overflow: hidden; }
-#vida-torreon { height: 100%; width: 100%; background: #5ad15a; transition: width 0.2s; }
+#barra-plaza { height: 100%; width: 0%; background: var(--rojo); transition: width 0.2s; }
 #puertas span {
   display: inline-block; width: 20px; text-align: center; margin: 0 1px;
   border: 2px solid var(--contorno); border-radius: 5px; background: #a3e08a; font-size: 12px;
@@ -150,4 +150,16 @@ button:disabled { opacity: 0.55; cursor: default; }
   #panel-preparacion { top: auto; bottom: 112px; right: 8px; left: 8px; width: auto; max-height: 45%; }
   .tarjeta-reg { width: 60px; min-width: 60px; height: 74px; }
   .icono-grande { font-size: 20px; }
+}
+#puertas span.interior { border-style: dashed; }
+#pantalla .tarjeta button + button { margin-top: 8px; }
+/* El botón de comenzar siempre visible aunque el panel tenga scroll */
+#btn-comenzar { position: sticky; bottom: 0; }
+/* Pantallas bajas (móvil en horizontal): panel estrecho a la derecha y sin textos largos */
+@media (max-height: 520px) {
+  #panel-preparacion { top: 46px; bottom: 96px; right: 6px; left: auto; width: 230px; max-height: none; gap: 4px; padding: 6px 8px; }
+  #panel-preparacion h3 { font-size: 15px; }
+  #panel-preparacion .solo-escritorio { display: none; }
+  .bloque-panel { font-size: 12px; line-height: 1.35; }
+  .boton-grande { font-size: 14px; padding: 6px 10px; }
 }

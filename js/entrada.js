@@ -108,7 +108,7 @@ const ENTRADA = {
     let enemigo = null;
     const p = this.pantalla;
     if (p && p.tipo !== 'touch' && !this.inicio && seleccionados().length &&
-        (J.fase === 'ronda' || J.fase === 'preparacion')) {
+        (J.fase === 'batalla' || J.fase === 'despliegue')) {
       const m = CAMARA.aMundo(p.x, p.y);
       if (!regimientoEn(p.x, p.y, m, 'aliado')) enemigo = regimientoEn(p.x, p.y, m, 'enemigo');
     }
@@ -158,7 +158,7 @@ function clicIzquierdo(sx, sy, m, añadir) {
     return;
   }
   // Campamentos aliados (almenaras)
-  if (J.fase === 'preparacion') {
+  if (J.fase === 'despliegue') {
     const k = MAPA.campamentos.find(k => Math.hypot(k.x - m.x, k.y - m.y) < 3);
     if (k) { alternarAlmenara(k); return; }
   }
@@ -191,6 +191,7 @@ function clicDerecho(sx, sy, m) {
 
 // Lanza a los regimientos seleccionados contra un enemigo y lo marca en rojo un momento
 function ordenarAtaque(regs, enemigo) {
+  if (J.fase === 'despliegue') { UI.mensaje('Primero termina el despliegue: pulsa «Comenzar batalla»'); return; }
   regs.forEach(r => ordenarAtacar(r, enemigo));
   enemigo.marcadoHasta = J.t + 0.8;
 }

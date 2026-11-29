@@ -21,6 +21,20 @@ function bandoDeCamino(s) {
   return s.bando === 'aliado' ? 'aliado' : 'enemigo';
 }
 
+// Para buscar caminos: los enemigos a caballo y los arietes no suben por escalas
+function bandoParaCampo(s) {
+  if (s.bando === 'aliado') return 'aliado';
+  return s.datos.montado || s.datos.especial === 'ariete' ? 'jinete' : 'enemigo';
+}
+
+// Campo de flujo hacia el borde del mapa (para huir)
+function campoBorde(bando) {
+  const fuentes = [];
+  for (let x = 0; x < MAPA.W; x++) fuentes.push(MAPA.idx(x, 0), MAPA.idx(x, MAPA.H - 1));
+  for (let y = 1; y < MAPA.H - 1; y++) fuentes.push(MAPA.idx(0, y), MAPA.idx(MAPA.W - 1, y));
+  return CAMINOS.campo(fuentes, bando, 'borde');
+}
+
 // Desplaza al soldado respetando muros y alturas (si choca, se desliza)
 function intentarPaso(s, mx, my) {
   const bando = bandoDeCamino(s);
@@ -54,7 +68,7 @@ function moverHacia(s, tx, ty, dt, parar = 0) {
 // Sigue un campo de flujo. Devuelve false si ya está en el destino o no hay camino.
 function seguirCampo(s, campo, dt) {
   const i = MAPA.celda(s.x, s.y);
-  const sig = CAMINOS.siguiente(campo, i, bandoDeCamino(s) === 'enemigo' && s.datos.montado ? 'jinete' : bandoDeCamino(s));
+  const sig = CAMINOS.siguiente(campo, i, bandoParaCampo(s));
   if (!sig) return false;
   if (sig.escala) {
     // Toca subir por una escala: espera turno al pie
@@ -114,6 +128,7 @@ function golpear(s, obj) {
   s.anim = 0.2;
   let mult = 1;
   if (d.carga && s.recorrido > 4) mult = d.carga;
+  if (s.bando === 'aliado' && s.nivel === 1) mult *= CONFIG.combate.bonusDefensorMuro;
   s.recorrido = 0;
   hacerDaño(obj, d.distancia ? (d.ataqueCerca || d.ataque * 0.5) : d.ataque * mult, s, false);
 }
@@ -180,8 +195,11 @@ function actualizarSoldado(s, dt) {
   }
 
   if (reg.huyendo) {
-    const L = LADOS[reg.lado] || { nx: 1, ny: 0 };
-    moverHacia(s, s.x + L.nx * 5, s.y + L.ny * 5, dt);
+    // Huye hacia el borde del mapa más cercano (saliendo del castillo si hace falta)
+    if (!seguirCampo(s, campoBorde(bandoParaCampo(s)), dt)) {
+      const dx = s.x - MAPA.centro.x, dy = s.y - MAPA.centro.y, d = Math.hypot(dx, dy) || 1;
+      moverHacia(s, s.x + dx / d * 5, s.y + dy / d * 5, dt);
+    }
     return;
   }
 
@@ -198,7 +216,7 @@ function actualizarSoldado(s, dt) {
       s.moviendose = false;
       t.progreso = (t.progreso || 0) + dt;
       if (t.progreso >= CONFIG.combate.tiempoColocarEscala) {
-        MAPA.colocarEscala(t.base, t.cima, reg);
+        MAPA.colocarEscala(t.base, t.cima, reg, t.anillo);
         s.tarea = null;
       }
     }
@@ -269,17 +287,22 @@ function actualizarSoldado(s, dt) {
 
   if (atacando) {
     const c = reg.objetivoReg.centro();
-    const campo = CAMINOS.campo([MAPA.celda(c.x, c.y)], s.bando === 'aliado' ? 'aliado' : (d.montado ? 'jinete' : 'enemigo'));
+    const campo = CAMINOS.campo([MAPA.celda(c.x, c.y)], bandoParaCampo(s));
     if (!seguirCampo(s, campo, dt)) moverHacia(s, c.x, c.y, dt);
     return;
   }
 
   if (enFlujo) {
-    // Enemigos que llegan al torreón: lo atacan
     const i = MAPA.celda(s.x, s.y);
-    if (reg.flujo[i] === 0 && s.bando === 'enemigo') {
-      s.moviendose = false;
-      atacarTorreon(s);
+    if (reg.flujo[i] === 0) {
+      if (reg.flujoEsPlaza) {
+        // En la plaza: se reparten por ella para tomarla
+        if (!s.puntoPlaza) {
+          const a = Math.random() * Math.PI * 2, r = Math.random() * (MAPA.plaza.r - 0.8);
+          s.puntoPlaza = { x: MAPA.plaza.x + Math.cos(a) * r, y: MAPA.plaza.y + Math.sin(a) * r };
+        }
+        moverHacia(s, s.puntoPlaza.x, s.puntoPlaza.y, dt);
+      } else s.moviendose = false;   // ha llegado a la siguiente zona: espera nuevas órdenes
       return;
     }
     if (seguirCampo(s, reg.flujo, dt)) return;
@@ -287,23 +310,30 @@ function actualizarSoldado(s, dt) {
   irAHueco(s, dt);
 }
 
-function atacarTorreon(s) {
-  const t = MAPA.torreon;
-  girarHacia(s, Math.atan2(t.y - s.y, t.x - s.x), 0.3);
-  if (s.enfriamiento > 0) return;
-  s.enfriamiento = s.datos.cadencia;
-  s.anim = 0.2;
-  t.vida = Math.max(0, t.vida - s.datos.ataque);
-  t.golpeado = 0.15;
+// Puerta a la que va un ariete: la de su lado si puede llegar; si no, la más cercana.
+// Si rompe una puerta exterior, sigue hacia la de la muralla interior (ciudadela).
+function puertaParaAriete(reg) {
+  if (reg.puertaObjetivo && !reg.puertaObjetivo.rota) return reg.puertaObjetivo;
+  const c = reg.centro(), i = MAPA.celda(c.x, c.y);
+  let mejor = null, mejorD = CAMINOS.INF;
+  for (const p of MAPA.puertas) {
+    if (p.rota) continue;
+    let d = CAMINOS.campo([MAPA.celda(p.exterior.x, p.exterior.y)], 'jinete')[i];
+    if (d >= CAMINOS.INF) continue;
+    if (p.lado === reg.lado) d -= 1000;
+    if (d < mejorD) { mejorD = d; mejor = p; }
+  }
+  reg.puertaObjetivo = mejor;
+  return mejor;
 }
 
 function actualizarAriete(s, dt) {
-  const p = MAPA.puertas.find(x => x.lado === s.reg.lado);
-  if (!p || p.rota) { s.reg.huyendo = true; return; }   // misión cumplida: se retira
-  if (J.faseRonda !== 'asalto') { irAHueco(s, dt); return; }
+  if (J.fase !== 'batalla') { irAHueco(s, dt); return; }
+  const p = puertaParaAriete(s.reg);
+  if (!p) { s.reg.huyendo = true; return; }   // ya no quedan puertas a su alcance: se retira
   const d = Math.hypot(p.exterior.x - s.x, p.exterior.y - s.y);
   if (d > 1.0) {
-    if (!seguirCampo(s, CAMINOS.campo([MAPA.celda(p.exterior.x, p.exterior.y)], 'enemigo'), dt)) {
+    if (!seguirCampo(s, CAMINOS.campo([MAPA.celda(p.exterior.x, p.exterior.y)], 'jinete'), dt)) {
       moverHacia(s, p.exterior.x, p.exterior.y, dt);
     }
     return;
@@ -318,6 +348,28 @@ function actualizarAriete(s, dt) {
   if (p.vida <= 0) {
     MAPA.romperPuerta(p);
     UI.mensaje(`¡La puerta ${LADOS[p.lado].nombre.toLowerCase()} ha caído!`, 2500);
+  }
+}
+
+// Las torres de la muralla disparan solas al enemigo más cercano
+function actualizarTorres(dt) {
+  const cfg = CONFIG.torres;
+  for (const t of MAPA.torres) {
+    t.enfriamiento -= dt;
+    if (t.enfriamiento > 0) continue;
+    // Si hay enemigos encima de la torre, deja de disparar
+    let tomada = false;
+    REJILLA.cerca(t.x, t.y, t.r, o => { if (o.bando === 'enemigo' && o.viva && o.nivel === 1) tomada = true; });
+    if (tomada) { t.enfriamiento = 0.5; continue; }
+    const obj = REJILLA.masCercano(t.x, t.y, cfg.alcance, o => o.bando === 'enemigo' && o.viva && !o.reg.huyendo);
+    if (!obj) { t.enfriamiento = 0.4; continue; }
+    t.enfriamiento = cfg.cadencia * aleatorioEntre(0.85, 1.2);
+    const acierto = Math.random() < cfg.precision;
+    const tx = obj.x + (acierto ? 0 : aleatorioEntre(-1.5, 1.5)), ty = obj.y + (acierto ? 0 : aleatorioEntre(-1.5, 1.5));
+    J.proyectiles.push({
+      x0: t.x, y0: t.y, tx, ty, t: 0, dur: Math.max(0.25, Math.hypot(tx - t.x, ty - t.y) / 20),
+      obj, acierto, daño: cfg.daño, atacante: null, virote: false,
+    });
   }
 }
 

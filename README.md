@@ -1,24 +1,24 @@
 # 🏰 Defensa del Castillo
 
-Clon casero de **Aldmark Calls for Aid**: defiendes un castillo amurallado en el centro del mapa contra asaltos con escalas y arietes. Vista cenital, gráficos sencillos de dibujos animados y regimientos al estilo Total War. Se juega en el navegador y se comparte con un enlace.
+Juego de **defensa de asedios** inspirado en *Aldmark Calls for Aid* y en los asedios de la saga *Total War*. Ves el despliegue del ejército enemigo alrededor de tu castillo, colocas tus regimientos en consecuencia y resistes una gran batalla. Cada asedio superado te lleva a un castillo mayor, hasta una ciudadela de doble muralla. Vista cenital, gráficos sencillos de dibujos animados. Se juega en el navegador y se comparte con un enlace.
 
 ## ▶️ Jugar
 
-- **Online:** https://pocomaster.github.io/Defensa_Castillo/ (hay que activar GitHub Pages en *Settings → Pages → Deploy from a branch → main / (root)*)
+- **Online:** https://pocomaster.github.io/Defensa_Castillo/
 - **En local:** descarga el repositorio y haz **doble clic en `index.html`**. No hace falta instalar nada.
 
 ## 🎮 Cómo se juega
 
-1. **Preparación:** coloca tus regimientos en las murallas o en campo abierto. Los exploradores te dicen por qué lados vendrá el enemigo y con qué tropas.
-2. **Almenaras:** enciende la de un campamento aliado del mapa. Sus tropas llegarán durante la ronda; cuanto más lejos está el campamento, más tardan.
-3. **Asalto:** el enemigo forma frente a las murallas y ataca. Apoya escalas para subir al adarve y lleva arietes contra las puertas. Tus soldados cuerpo a cuerpo tiran abajo las escalas que nadie está usando.
-4. Si cae el **torreón central**, pierdes. Resiste los 5 asaltos para ganar.
+1. **Despliegue:** el enemigo ya está formado frente a tus murallas y lo ves entero (el panel lo resume por lados). Con el tiempo parado, coloca tus regimientos dentro de la zona azul: murallas, puertas, calles o la plaza. Puedes encender la **almenara** de un campamento aliado para que lleguen refuerzos a mitad de batalla.
+2. **Batalla:** pulsa **⚔️ Comenzar batalla**. El enemigo apoya escalas, lleva arietes contra las puertas y busca la **plaza central** 🚩. Las torres disparan solas y tus soldados cuerpo a cuerpo tiran las escalas que nadie usa.
+3. **Victoria** si se acaba el tiempo ⏳ o el enemigo huye o muere. **Derrota** si toma la plaza (tiene que quedarse en ella sin defensores hasta llenar la barra) o si cae toda tu guarnición.
+4. Ganar te lleva al siguiente asedio. Hay 4: **Fuerte de Robledo → Castillo de Valdehorno → Gran castillo de Puertollano → Ciudadela de San Telmo** (doble muralla). El progreso se guarda en el navegador.
 
 | Acción | Control |
 |---|---|
 | Seleccionar regimiento | Clic izquierdo (en sus soldados, su estandarte o su tarjeta) · Mayús/Ctrl = añadir |
 | Seleccionar varios | Arrastrar un recuadro · **Q** = todos · **1-9** = por número |
-| Mover | Clic derecho en el suelo |
+| Mover / desplegar | Clic derecho en el suelo (en el despliegue aparecen allí al instante) |
 | Guarnecer la muralla | Clic derecho en la muralla |
 | Atacar | Con tropas seleccionadas, pasa el ratón sobre un enemigo (el cursor se vuelve una espada ⚔️) y haz clic (izquierdo o derecho) |
 | Formar en línea | Arrastrar con el botón derecho |
@@ -33,24 +33,24 @@ JavaScript puro con Canvas 2D: sin motores, sin librerías y sin paso de compila
 ```
 index.html           Página del juego
 css/estilo.css       Aspecto de la interfaz
-js/config.js         ⭐ TODOS los números: tropas, rondas, almenaras, castillo
-js/mapa.js           Rejilla del mundo, castillo, puertas, escalas, campamentos
+js/config.js         ⭐ TODOS los números: tropas, asedios (castillos y ejércitos), plaza, torres
+js/mapa.js           Rejilla del mundo, murallas por anillos, torres, casas, plaza, escalas
 js/caminos.js        Búsqueda de caminos (campos de flujo)
 js/regimientos.js    Soldados, regimientos, formaciones y órdenes
 js/combate.js        Lo que hace cada soldado: moverse, pelear, disparar, subir escalas
-js/ia.js             Decisiones de los regimientos (asalto enemigo, defensa aliada)
-js/juego.js          Estado de la partida, rondas, almenaras y bucle de simulación
+js/ia.js             Despliegue y decisiones del enemigo (avance muralla a muralla), defensa aliada
+js/juego.js          Campaña, despliegue, batalla, plaza central, almenaras y simulación
 js/camara.js         Vista cenital: desplazamiento y zoom
 js/dibujo.js         Todo lo visual
-js/ui.js             Barra superior, tarjetas, panel de preparación, pantallas
+js/ui.js             Barra superior, tarjetas, panel de despliegue, pantallas
 js/entrada.js        Ratón, táctil y teclado
 js/principal.js      Arranque y bucle principal
 docs/                Documentación del proyecto
 ```
 
-La primera versión (isométrica y por oleadas) está guardada en la rama `v0.1-isometrico`.
+Versiones anteriores: la isométrica por oleadas está en la rama `v0.1-isometrico`; el clon de Aldmark por rondas, en la rama `v0.2-rondas`.
 
 ## 📚 Documentación
 
-- [Documento de diseño](docs/DISENO.md): análisis de Aldmark, mecánicas del clon y hoja de ruta.
+- [Documento de diseño](docs/DISENO.md): análisis de Aldmark, mecánicas de los asedios y hoja de ruta.
 - [Guía para modificar el juego viniendo de Python](docs/GUIA_PYTHON_A_JS.md).

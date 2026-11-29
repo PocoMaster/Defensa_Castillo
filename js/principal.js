@@ -27,13 +27,14 @@ function dibujar() {
   ctx.setTransform(dpr * e, 0, 0, dpr * e, dpr * (CAMARA.ancho / 2 - CAMARA.x * e), dpr * (CAMARA.alto / 2 - CAMARA.y * e));
   dibujarTerreno(ctx);
   dibujarRestos(ctx);
+  dibujarZonaDespliegue(ctx, J.t);
   dibujarPuertas(ctx);
   const resaltado = ENTRADA.raton && MAPA.campamentos.find(k => Math.hypot(k.x - ENTRADA.raton.x, k.y - ENTRADA.raton.y) < 3);
   dibujarCampamentos(ctx, J.t, resaltado);
+  dibujarPlaza(ctx, J.t);
   dibujarAyudas(ctx, J.t);
   dibujarEscalas(ctx);
   dibujarSoldados(ctx);
-  dibujarTorreonEstado(ctx, J.t);
   dibujarProyectiles(ctx);
 
   // Encima, en píxeles de pantalla
@@ -67,8 +68,7 @@ function bucle(ahora) {
 
 // ---------- Arranque ----------
 redimensionar();
-nuevaPartida();
-CAMARA.centrarEnCastillo();
+cargarAsedio(progresoGuardado());
 UI.init();
 ENTRADA.init(lienzo);
 window.addEventListener('resize', redimensionar);

@@ -18,12 +18,14 @@ const CAMARA = {
     return { x: (px - this.ancho / 2) / this.escala + this.x, y: (py - this.alto / 2) / this.escala + this.y };
   },
 
-  // Encuadra el castillo y sus alrededores
+  // Encuadra el castillo y el ejército enemigo que lo rodea
   centrarEnCastillo() {
     this.x = MAPA.centro.x;
     this.y = MAPA.centro.y;
-    const visible = 52;  // casillas de alto que queremos ver
-    this.zoom = limitar(Math.min(this.alto / visible, this.ancho / (visible * 1.4)) / CONFIG.mapa.pxPorCasilla, 0.4, 3);
+    const visible = 2 * (MAPA.limites.mitad + 20);  // casillas de alto que queremos ver
+    this.zoom = limitar(Math.min(this.alto / visible, this.ancho / (visible * 1.4)) / CONFIG.mapa.pxPorCasilla, 0.35, 3);
+    // En pantallas anchas, desplaza la vista para que el panel de la derecha no tape al enemigo
+    if (this.ancho > 900) this.x += 170 / this.escala;
   },
 
   zoomEn(factor, px, py) {

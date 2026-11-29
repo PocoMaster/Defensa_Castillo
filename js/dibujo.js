@@ -110,20 +110,43 @@ function dibujarPuertas(ctx) {
   }
 }
 
-function dibujarTorreonEstado(ctx, t) {
-  const tr = MAPA.torreon;
-  if (tr.golpeado > 0) {
-    ctx.fillStyle = 'rgba(255,80,60,0.25)';
-    ctx.fillRect(tr.x - tr.mitad, tr.y - tr.mitad, tr.mitad * 2, tr.mitad * 2);
+// Plaza central: mástil con la bandera del dueño y un aro que muestra la captura
+function dibujarPlaza(ctx, t) {
+  const p = MAPA.plaza;
+  const enemiga = J.estadoPlaza === 'enemigo' || J.captura >= 0.5;
+  // Aro de captura (rojo = lo que lleva tomado el enemigo)
+  circulo(ctx, p.x, p.y, p.r, null, J.estadoPlaza === 'disputa' ? 'rgba(255,225,77,0.8)' : 'rgba(43,43,43,0.5)', 0.12);
+  if (J.captura > 0) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * J.captura);
+    ctx.strokeStyle = COLORES.enemigo; ctx.lineWidth = 0.35; ctx.stroke();
   }
-  const f = tr.vida / tr.max;
-  if (f < 0.6) {
-    const n = f < 0.3 ? 6 : 3;
-    for (let k = 0; k < n; k++) {
-      const fase = (t * 0.4 + k / n) % 1;
-      circulo(ctx, tr.x - 1.5 + k * 0.7 + Math.sin(t + k) * 0.4, tr.y - fase * 4, 0.5 + fase * 1.2, `rgba(70,70,70,${0.5 * (1 - fase)})`, null);
-    }
-  }
+  // Mástil y bandera ondeando
+  circulo(ctx, p.x, p.y, 0.35, '#6b6256', COLORES.contorno, 0.08);
+  linea(ctx, p.x, p.y, p.x, p.y - 3, COLORES.maderaOscura, 0.14);
+  const ola = Math.sin(t * 4) * 0.25;
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y - 3);
+  ctx.quadraticCurveTo(p.x + 1, p.y - 3.2 + ola, p.x + 2, p.y - 2.9);
+  ctx.lineTo(p.x + 2, p.y - 1.9);
+  ctx.quadraticCurveTo(p.x + 1, p.y - 2.2 + ola, p.x, p.y - 2);
+  ctx.closePath();
+  ctx.fillStyle = enemiga ? COLORES.enemigo : COLORES.aliado; ctx.fill();
+  ctx.strokeStyle = COLORES.contorno; ctx.lineWidth = 0.08; ctx.stroke();
+}
+
+// Durante el despliegue se resalta la zona donde puedes colocar tropas
+function dibujarZonaDespliegue(ctx, t) {
+  if (J.fase !== 'despliegue') return;
+  const { x0, y0, x1, y1 } = MAPA.limites;
+  ctx.fillStyle = 'rgba(59,125,216,0.12)';
+  ctx.fillRect(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2);
+  ctx.setLineDash([0.8, 0.5]);
+  ctx.lineDashOffset = -t * 2;
+  ctx.strokeStyle = 'rgba(59,125,216,0.9)'; ctx.lineWidth = 0.18;
+  ctx.strokeRect(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2);
+  ctx.setLineDash([]);
+  ctx.lineDashOffset = 0;
 }
 
 function dibujarEscalas(ctx) {
@@ -149,7 +172,7 @@ function dibujarEscalas(ctx) {
 
 function dibujarCampamentos(ctx, t, resaltado) {
   for (const k of MAPA.campamentos) {
-    if (k === resaltado && J.fase === 'preparacion' && !k.usado) circulo(ctx, k.x, k.y, 3.2, 'rgba(255,225,77,0.2)', COLORES.seleccion, 0.12);
+    if (k === resaltado && J.fase === 'despliegue' && !k.usado) circulo(ctx, k.x, k.y, 3.2, 'rgba(255,225,77,0.2)', COLORES.seleccion, 0.12);
     // Tiendas
     for (let n = 0; n < 4; n++) {
       const a = n / 4 * Math.PI * 2 + 0.4;
@@ -288,31 +311,6 @@ function dibujarProyectiles(ctx) {
 // ---------- Ayudas visuales ----------
 
 function dibujarAyudas(ctx, t) {
-  // Flechas rojas: por dónde vendrá la próxima ronda
-  if (J.fase === 'preparacion') {
-    const ronda = CONFIG.rondas[J.ronda];
-    if (ronda) {
-      const lados = new Set(ronda.regimientos.map(r => r.lado));
-      for (const lado of lados) {
-        const L = LADOS[lado];
-        const c = MAPA.centro;
-        const d = CONFIG.castillo.mitad + 14 + Math.sin(t * 3) * 0.8;
-        const bx = c.x + L.nx * d, by = c.y + L.ny * d;
-        const px = -L.ny, py = L.nx;
-        ctx.beginPath();
-        ctx.moveTo(bx - L.nx * 4, by - L.ny * 4);
-        ctx.lineTo(bx + px * 2.5, by + py * 2.5);
-        ctx.lineTo(bx + px * 1.1, by + py * 1.1);
-        ctx.lineTo(bx + px * 1.1 + L.nx * 4, by + py * 1.1 + L.ny * 4);
-        ctx.lineTo(bx - px * 1.1 + L.nx * 4, by - py * 1.1 + L.ny * 4);
-        ctx.lineTo(bx - px * 1.1, by - py * 1.1);
-        ctx.lineTo(bx - px * 2.5, by - py * 2.5);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(214,69,65,0.7)'; ctx.fill();
-        ctx.strokeStyle = COLORES.contorno; ctx.lineWidth = 0.15; ctx.stroke();
-      }
-    }
-  }
   // Destino de los regimientos seleccionados
   for (const r of seleccionados()) {
     if (r.orden.tipo !== 'mover') continue;

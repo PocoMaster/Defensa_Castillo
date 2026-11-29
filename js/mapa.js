@@ -4,11 +4,14 @@
 //
 //  El mapa es una rejilla de casillas. Cada casilla tiene un tipo (T).
 //  Hay dos "alturas": el SUELO y la MURALLA (adarve). Solo se pasa de
-//  una a otra por las escaleras interiores (desde el patio) o, para el
-//  enemigo, por las escalas que apoya desde fuera.
+//  una a otra por las escaleras interiores (desde el patio de DENTRO de
+//  esa muralla) o, para el enemigo, por las escalas que apoya desde fuera.
+//
+//  Puede haber varios anillos de muralla (ciudadela). La "zona" de cada
+//  casilla dice dentro de cuántos anillos está: 0 = campo abierto.
 // =====================================================================
 
-const T = { HIERBA: 0, CAMINO: 1, BOSQUE: 2, PATIO: 3, MURO: 4, TORRE: 5, PUERTA: 6, TORREON: 7 };
+const T = { HIERBA: 0, CAMINO: 1, BOSQUE: 2, PATIO: 3, MURO: 4, TORRE: 5, PUERTA: 6, CASA: 7 };
 
 const LADOS = {
   norte: { nx: 0, ny: -1, nombre: 'Norte' },
@@ -24,7 +27,10 @@ const MAPA = {
   tono: null,        // variación de color de cada casilla
   centro: null,
   puertas: [],
-  torreon: null,
+  plaza: null,       // { x, y, r, celdas } el punto que hay que defender
+  anillos: [],       // límites de cada muralla, del exterior al interior
+  torres: [],
+  casas: [],
   escalas: [],
   escalasPorCelda: new Map(),
   campamentos: [],
@@ -47,13 +53,14 @@ const MAPA = {
   pasable(a, b, bando) {
     if (b < 0) return false;
     const tb = this.tipo[b];
-    if (tb === T.TORREON) return false;
+    if (tb === T.CASA) return false;
     if (tb === T.PUERTA && bando !== 'aliado' && !this.puertas[this.puertaDe[b]].rota) return false;
     const ta = this.tipo[a];
     const ma = this.esMuro(ta), mb = this.esMuro(tb);
     if (ma === mb) return true;
-    // Cambio de altura: solo entre el patio y la muralla (escaleras interiores)
-    return (ma && tb === T.PATIO) || (mb && ta === T.PATIO);
+    // Cambio de altura: solo entre la muralla y el patio de su interior (escaleras)
+    const muro = ma ? a : b, suelo = ma ? b : a;
+    return this.tipo[suelo] === T.PATIO && this.zona[suelo] === this.zona[muro];
   },
 
   // Vecinos transitables de la casilla i (8 direcciones, sin cortar esquinas)
@@ -77,67 +84,131 @@ const MAPA = {
     }
   },
 
-  generar() {
+  generar(asedio) {
     const m = CONFIG.mapa, c = CONFIG.castillo;
-    const W = this.W = m.ancho, H = this.H = m.alto;
-    const rnd = crearAleatorio(m.semilla);
+    const anillosCfg = asedio.murallas;
+    const mExt = anillosCfg[0].mitad;
+    const W = this.W = 2 * (mExt + m.margenX), H = this.H = 2 * (mExt + m.margenY);
+    const rnd = crearAleatorio(m.semilla + CONFIG.asedios.indexOf(asedio) * 17);
     this.tipo = new Uint8Array(W * H);
+    this.zona = new Uint8Array(W * H);
     this.puertaDe = new Int8Array(W * H).fill(-1);
     this.tono = new Float32Array(W * H);
     for (let i = 0; i < W * H; i++) this.tono[i] = rnd();
+    this.arboles = [];
+    this.torres = [];
+    this.casas = [];
 
     const cx0 = Math.floor(W / 2), cy0 = Math.floor(H / 2);
     this.centro = { x: cx0, y: cy0 };
-    const x0 = cx0 - c.mitad, x1 = cx0 + c.mitad;   // [x0, x1)
-    const y0 = cy0 - c.mitad, y1 = cy0 + c.mitad;
     const g = c.grosorMuro, p = c.anchoPuerta / 2;
-    const poner = (ax, ay, bx, by, t, puerta = -1) => {
+    // Rellena el rectángulo [ax, bx) x [ay, by) con un tipo (y opcionalmente zona y puerta)
+    const poner = (ax, ay, bx, by, t, zona = null, puerta = -1) => {
       for (let y = ay; y < by; y++) for (let x = ax; x < bx; x++) {
         if (!this.dentro(x, y)) continue;
-        this.tipo[this.idx(x, y)] = t;
-        if (puerta >= 0) this.puertaDe[this.idx(x, y)] = puerta;
+        const i = this.idx(x, y);
+        this.tipo[i] = t;
+        if (zona !== null) this.zona[i] = zona;
+        if (puerta >= 0) this.puertaDe[i] = puerta;
       }
     };
 
-    // Caminos desde cada puerta hasta el borde del mapa
-    poner(cx0 - p, 0, cx0 + p, y0, T.CAMINO);
-    poner(cx0 - p, y1, cx0 + p, H, T.CAMINO);
-    poner(0, cy0 - p, x0, cy0 + p, T.CAMINO);
-    poner(x1, cy0 - p, W, cy0 + p, T.CAMINO);
+    // Caminos desde cada puerta exterior hasta el borde del mapa
+    const ext = { x0: cx0 - mExt, y0: cy0 - mExt, x1: cx0 + mExt, y1: cy0 + mExt };
+    const puertasExt = anillosCfg[0].puertas;
+    if (puertasExt.includes('norte')) poner(cx0 - p, 0, cx0 + p, ext.y0, T.CAMINO);
+    if (puertasExt.includes('sur')) poner(cx0 - p, ext.y1, cx0 + p, H, T.CAMINO);
+    if (puertasExt.includes('oeste')) poner(0, cy0 - p, ext.x0, cy0 + p, T.CAMINO);
+    if (puertasExt.includes('este')) poner(ext.x1, cy0 - p, W, cy0 + p, T.CAMINO);
 
     // Bosques con "ruido" suave, lejos del castillo y de los caminos
     const ruido = this.crearRuido(rnd, 9);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = this.idx(x, y);
       if (this.tipo[i] !== T.HIERBA) continue;
-      const d = Math.hypot(x - cx0, y - cy0);
-      if (d < c.mitad + 9) continue;
-      if (ruido(x, y) > m.densidadBosque + Math.max(0, 0.25 - (d - c.mitad - 9) * 0.02)) {
+      const d = Math.max(Math.abs(x - cx0), Math.abs(y - cy0));
+      if (d < mExt + 9) continue;
+      if (ruido(x, y) > m.densidadBosque + Math.max(0, 0.25 - (d - mExt - 9) * 0.02)) {
         this.tipo[i] = T.BOSQUE;
         if (rnd() < 0.55) this.arboles.push({ x: x + 0.2 + rnd() * 0.6, y: y + 0.2 + rnd() * 0.6, r: 0.7 + rnd() * 0.5, v: rnd() });
       }
     }
 
-    // Castillo: patio, murallas, torres, puertas y torreón
-    poner(x0, y0, x1, y1, T.MURO);
-    poner(x0 + g, y0 + g, x1 - g, y1 - g, T.PATIO);
-    for (const [tx, ty] of [[x0 - 1, y0 - 1], [x1 - 3, y0 - 1], [x0 - 1, y1 - 3], [x1 - 3, y1 - 3]]) {
-      poner(tx, ty, tx + 4, ty + 4, T.TORRE);
-    }
-    const datosPuertas = [
-      { lado: 'norte', zona: [cx0 - p, y0, cx0 + p, y0 + g], exterior: { x: cx0, y: y0 - 1.5 }, interior: { x: cx0, y: y0 + g + 1.5 } },
-      { lado: 'sur',   zona: [cx0 - p, y1 - g, cx0 + p, y1], exterior: { x: cx0, y: y1 + 1.5 }, interior: { x: cx0, y: y1 - g - 1.5 } },
-      { lado: 'oeste', zona: [x0, cy0 - p, x0 + g, cy0 + p], exterior: { x: x0 - 1.5, y: cy0 }, interior: { x: x0 + g + 1.5, y: cy0 } },
-      { lado: 'este',  zona: [x1 - g, cy0 - p, x1, cy0 + p], exterior: { x: x1 + 1.5, y: cy0 }, interior: { x: x1 - g - 1.5, y: cy0 } },
-    ];
-    this.puertas = datosPuertas.map((d, n) => {
-      poner(...d.zona, T.PUERTA, n);
-      return { ...d, indice: n, vida: c.vidaPuerta, max: c.vidaPuerta, rota: false, golpeado: 0 };
+    // Anillos de muralla, del exterior al interior. La "zona" de una casilla
+    // dice dentro de cuántos anillos está (0 = fuera del castillo).
+    this.anillos = [];
+    this.puertas = [];
+    anillosCfg.forEach((cfg, k) => {
+      const z = k + 1;
+      const x0 = cx0 - cfg.mitad, x1 = cx0 + cfg.mitad, y0 = cy0 - cfg.mitad, y1 = cy0 + cfg.mitad;
+      this.anillos.push({ x0, y0, x1, y1, mitad: cfg.mitad });
+      poner(x0, y0, x1, y1, T.MURO, z);
+      poner(x0 + g, y0 + g, x1 - g, y1 - g, T.PATIO, z);
+      // Torres de las esquinas (4x4, sobresalen una casilla)
+      for (const [tx, ty] of [[x0 - 1, y0 - 1], [x1 - 3, y0 - 1], [x0 - 1, y1 - 3], [x1 - 3, y1 - 3]]) {
+        poner(tx, ty, tx + 4, ty + 4, T.TORRE, z);
+        this.torres.push({ x: tx + 2, y: ty + 2, r: 2.3, anillo: k, enfriamiento: rnd() * 2 });
+      }
+      // Torres intermedias (3x3) a mitad de cada lienzo
+      if (cfg.torresIntermedias) {
+        const o = Math.round(cfg.mitad / 2);
+        for (const s of [-1, 1]) {
+          const ox = cx0 + s * o;
+          poner(ox - 1, y0 - 1, ox + 2, y0 + 2, T.TORRE, z);
+          poner(ox - 1, y1 - 2, ox + 2, y1 + 1, T.TORRE, z);
+          const oy = cy0 + s * o;
+          poner(x0 - 1, oy - 1, x0 + 2, oy + 2, T.TORRE, z);
+          poner(x1 - 2, oy - 1, x1 + 1, oy + 2, T.TORRE, z);
+          this.torres.push(
+            { x: ox + 0.5, y: y0 + 0.5, r: 1.7, anillo: k, enfriamiento: rnd() * 2 },
+            { x: ox + 0.5, y: y1 - 0.5, r: 1.7, anillo: k, enfriamiento: rnd() * 2 },
+            { x: x0 + 0.5, y: oy + 0.5, r: 1.7, anillo: k, enfriamiento: rnd() * 2 },
+            { x: x1 - 0.5, y: oy + 0.5, r: 1.7, anillo: k, enfriamiento: rnd() * 2 });
+        }
+      }
+      // Puertas
+      const datos = {
+        norte: { zona: [cx0 - p, y0, cx0 + p, y0 + g], exterior: { x: cx0, y: y0 - 1.5 }, interior: { x: cx0, y: y0 + g + 1.5 } },
+        sur:   { zona: [cx0 - p, y1 - g, cx0 + p, y1], exterior: { x: cx0, y: y1 + 1.5 }, interior: { x: cx0, y: y1 - g - 1.5 } },
+        oeste: { zona: [x0, cy0 - p, x0 + g, cy0 + p], exterior: { x: x0 - 1.5, y: cy0 }, interior: { x: x0 + g + 1.5, y: cy0 } },
+        este:  { zona: [x1 - g, cy0 - p, x1, cy0 + p], exterior: { x: x1 + 1.5, y: cy0 }, interior: { x: x1 - g - 1.5, y: cy0 } },
+      };
+      for (const lado of cfg.puertas) {
+        const n = this.puertas.length;
+        poner(...datos[lado].zona, T.PUERTA, z, n);
+        this.puertas.push({ ...datos[lado], lado, anillo: k, indice: n, vida: c.vidaPuerta, max: c.vidaPuerta, rota: false, golpeado: 0 });
+      }
     });
-    const t = c.mitadTorreon;
-    poner(cx0 - t, cy0 - t, cx0 + t, cy0 + t, T.TORREON);
-    this.torreon = { x: cx0, y: cy0, mitad: t, vida: c.vidaTorreon, max: c.vidaTorreon, golpeado: 0 };
-    this.limites = { x0, y0, x1, y1 };
+    this.limites = this.anillos[0];
+
+    // Plaza central (el punto que el enemigo quiere tomar)
+    const rp = c.radioPlaza;
+    this.plaza = { x: cx0, y: cy0, r: rp, celdas: [] };
+    for (let y = cy0 - rp - 1; y <= cy0 + rp; y++) for (let x = cx0 - rp - 1; x <= cx0 + rp; x++) {
+      if (Math.hypot(x + 0.5 - cx0, y + 0.5 - cy0) <= rp) this.plaza.celdas.push(this.idx(x, y));
+    }
+
+    // Casas dentro del castillo. Una parcela solo se edifica si a 2 casillas
+    // a la redonda todo es patio (así quedan calles y acceso a las escaleras),
+    // y nunca en las avenidas de las puertas ni en la plaza.
+    const esPatio = (x, y) => this.dentro(x, y) && this.tipo[this.idx(x, y)] === T.PATIO;
+    const parcelaLibre = (lx, ly, w, h) => {
+      for (let y = ly - 2; y < ly + h + 2; y++) for (let x = lx - 2; x < lx + w + 2; x++) if (!esPatio(x, y)) return false;
+      return true;
+    };
+    const coloresTejado = ['#c0583a', '#b5643f', '#a94c35', '#c46e46', '#8f5a3a'];
+    const ex = this.limites;
+    for (let ly = ex.y0 + g + 2; ly + 2 <= ex.y1; ly += 4) for (let lx = ex.x0 + g + 2; lx + 2 <= ex.x1; lx += 4) {
+      if (rnd() >= asedio.casas) continue;
+      const w = rnd() < 0.5 ? 3 : 2, h = w === 3 && rnd() < 0.5 ? 2 : 3;
+      if (lx + w > cx0 - 3 && lx < cx0 + 3) continue;            // avenida norte-sur
+      if (ly + h > cy0 - 3 && ly < cy0 + 3) continue;            // avenida este-oeste
+      const dx = Math.max(lx - cx0, 0, cx0 - (lx + w)), dy = Math.max(ly - cy0, 0, cy0 - (ly + h));
+      if (Math.hypot(dx, dy) < rp + 2) continue;                 // plaza
+      if (!parcelaLibre(lx, ly, w, h)) continue;
+      poner(lx, ly, lx + w, ly + h, T.CASA);
+      this.casas.push({ x: lx, y: ly, w, h, color: coloresTejado[Math.floor(rnd() * coloresTejado.length)] });
+    }
 
     // Campamentos aliados para las almenaras
     const cfg = CONFIG.almenaras;
@@ -146,7 +217,7 @@ const MAPA = {
     let intentos = 0;
     while (this.campamentos.length < cfg.numeroCampamentos && intentos < 500) {
       intentos++;
-      const ang = rnd() * Math.PI * 2, dist = 26 + rnd() * 20;
+      const ang = rnd() * Math.PI * 2, dist = mExt * 1.45 + 6 + rnd() * 14;
       const x = cx0 + Math.cos(ang) * dist, y = cy0 + Math.sin(ang) * dist;
       if (x < 5 || y < 5 || x > W - 5 || y > H - 5) continue;
       if (this.campamentos.some(k => Math.hypot(k.x - x, k.y - y) < 18)) continue;
@@ -164,8 +235,13 @@ const MAPA = {
 
     this.escalas = [];
     this.escalasPorCelda.clear();
+    this.versionEnemigo++;
     this.dibujarCapa();
   },
+
+  // Zona de un punto: 0 = fuera, 1 = dentro del primer anillo, 2 = dentro del segundo...
+  zonaEn(x, y) { const i = this.celda(x, y); return i >= 0 ? this.zona[i] : 0; },
+  dentroDelCastillo(x, y) { return this.zonaEn(x, y) > 0; },
 
   // Ruido de valores suavizado (para que los bosques salgan en manchas)
   crearRuido(rnd, escala) {
@@ -182,8 +258,8 @@ const MAPA = {
   },
 
   // Casillas donde el enemigo puede apoyar escalas en un lado de la muralla
-  puntosDeEscala(lado) {
-    const { x0, y0, x1, y1 } = this.limites;
+  puntosDeEscala(lado, anillo = 0) {
+    const { x0, y0, x1, y1 } = this.anillos[anillo];
     const L = LADOS[lado];
     const res = [];
     const largo = x1 - x0;
@@ -195,14 +271,15 @@ const MAPA = {
       if (lado === 'este') cima = this.idx(x1 - 1, y0 + k);
       const cc = this.centroDe(cima);
       const base = this.celda(cc.x + L.nx, cc.y + L.ny);
-      if (this.tipo[cima] !== T.MURO || base < 0 || this.esMuro(this.tipo[base]) || this.tipo[base] === T.PUERTA) continue;
+      if (this.tipo[cima] !== T.MURO || base < 0 || this.esMuro(this.tipo[base]) ||
+          this.tipo[base] === T.PUERTA || this.tipo[base] === T.CASA) continue;
       res.push({ base, cima });
     }
     return res;
   },
 
-  colocarEscala(base, cima, regimiento) {
-    const e = { base, cima, colocada: true, ocupadaHasta: 0, derribo: 0, regimiento };
+  colocarEscala(base, cima, regimiento, anillo = 0) {
+    const e = { base, cima, anillo, colocada: true, ocupadaHasta: 0, derribo: 0, regimiento };
     this.escalas.push(e);
     for (const k of [base, cima]) {
       if (!this.escalasPorCelda.has(k)) this.escalasPorCelda.set(k, []);
@@ -248,7 +325,7 @@ const MAPA = {
       [T.MURO]: ['#bdb6a6', '#b8b1a1', '#c2bbab'],
       [T.TORRE]: ['#bdb6a6', '#b8b1a1', '#c2bbab'],
       [T.PUERTA]: ['#a88f6a', '#a88f6a', '#a88f6a'],
-      [T.TORREON]: ['#8c8475', '#8c8475', '#8c8475'],
+      [T.CASA]: ['#8c8475', '#8c8475', '#8c8475'],
     };
     for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++) {
       const i = this.idx(x, y);
@@ -271,47 +348,57 @@ const MAPA = {
       g.stroke();
     }
 
-    // Contorno de muralla: borde exterior oscuro y almenas
-    const { x0, y0, x1, y1 } = this.limites;
     const C = COLORES.contorno;
-    g.strokeStyle = C; g.lineWidth = 0.12;
-    g.strokeRect(x0, y0, x1 - x0, y1 - y0);
     const gm = CONFIG.castillo.grosorMuro;
-    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.08;
-    g.strokeRect(x0 + gm, y0 + gm, x1 - x0 - 2 * gm, y1 - y0 - 2 * gm);
-    g.fillStyle = '#9d9585';
-    for (let k = x0; k < x1; k += 1) {
-      if (k % 2) continue;
-      g.fillRect(k + 0.1, y0, 0.8, 0.3); g.fillRect(k + 0.1, y1 - 0.3, 0.8, 0.3);
-    }
-    for (let k = y0; k < y1; k += 1) {
-      if (k % 2) continue;
-      g.fillRect(x0, k + 0.1, 0.3, 0.8); g.fillRect(x1 - 0.3, k + 0.1, 0.3, 0.8);
-    }
-
-    // Torres redondas en las esquinas
-    for (const [tx, ty] of [[x0 + 1, y0 + 1], [x1 - 1, y0 + 1], [x0 + 1, y1 - 1], [x1 - 1, y1 - 1]]) {
-      g.beginPath(); g.arc(tx, ty, 2.3, 0, Math.PI * 2);
-      g.fillStyle = '#c9c2b2'; g.fill(); g.strokeStyle = C; g.lineWidth = 0.12; g.stroke();
-      g.beginPath(); g.arc(tx, ty, 1.6, 0, Math.PI * 2);
-      g.fillStyle = '#b3ab9a'; g.fill(); g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 0.06; g.stroke();
-      for (let a = 0; a < 12; a++) {
-        const ang = a / 12 * Math.PI * 2;
-        g.save(); g.translate(tx + Math.cos(ang) * 2.05, ty + Math.sin(ang) * 2.05); g.rotate(ang);
-        g.fillStyle = '#9d9585'; g.fillRect(-0.15, -0.3, 0.3, 0.6); g.restore();
+    for (const { x0, y0, x1, y1 } of this.anillos) {
+      // Contorno de muralla: borde exterior oscuro y almenas
+      g.strokeStyle = C; g.lineWidth = 0.12;
+      g.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.08;
+      g.strokeRect(x0 + gm, y0 + gm, x1 - x0 - 2 * gm, y1 - y0 - 2 * gm);
+      g.fillStyle = '#9d9585';
+      for (let k = x0; k < x1; k += 2) {
+        g.fillRect(k + 0.1, y0, 0.8, 0.3); g.fillRect(k + 0.1, y1 - 0.3, 0.8, 0.3);
+      }
+      for (let k = y0; k < y1; k += 2) {
+        g.fillRect(x0, k + 0.1, 0.3, 0.8); g.fillRect(x1 - 0.3, k + 0.1, 0.3, 0.8);
       }
     }
 
-    // Torreón: tejado a cuatro aguas visto desde arriba
-    const tr = this.torreon, m = tr.mitad;
-    const esq = [[tr.x - m, tr.y - m], [tr.x + m, tr.y - m], [tr.x + m, tr.y + m], [tr.x - m, tr.y + m]];
-    const tonos = ['#3b7dd8', '#2a5ca3', '#3b7dd8', '#5b95e3'];
-    for (let k = 0; k < 4; k++) {
-      const a = esq[k], b = esq[(k + 1) % 4];
-      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(tr.x, tr.y); g.closePath();
-      g.fillStyle = tonos[k]; g.fill(); g.strokeStyle = C; g.lineWidth = 0.1; g.stroke();
+    // Plaza central empedrada
+    const pl = this.plaza;
+    g.beginPath(); g.arc(pl.x, pl.y, pl.r + 0.3, 0, Math.PI * 2);
+    g.fillStyle = '#d8cfb5'; g.fill(); g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.1; g.stroke();
+    g.strokeStyle = 'rgba(120,100,70,0.35)'; g.lineWidth = 0.06;
+    for (let r = 1; r <= pl.r; r += 1) { g.beginPath(); g.arc(pl.x, pl.y, r, 0, Math.PI * 2); g.stroke(); }
+
+    // Casas: tejado a dos aguas visto desde arriba
+    for (const h of this.casas) {
+      g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(h.x + 0.15, h.y + 0.2, h.w, h.h);
+      g.fillStyle = h.color; g.fillRect(h.x, h.y, h.w, h.h);
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      if (h.w >= h.h) g.fillRect(h.x, h.y + h.h / 2, h.w, h.h / 2); else g.fillRect(h.x + h.w / 2, h.y, h.w / 2, h.h);
+      g.strokeStyle = C; g.lineWidth = 0.1; g.strokeRect(h.x, h.y, h.w, h.h);
+      g.beginPath();
+      if (h.w >= h.h) { g.moveTo(h.x, h.y + h.h / 2); g.lineTo(h.x + h.w, h.y + h.h / 2); }
+      else { g.moveTo(h.x + h.w / 2, h.y); g.lineTo(h.x + h.w / 2, h.y + h.h); }
+      g.lineWidth = 0.07; g.stroke();
     }
-    g.strokeStyle = C; g.lineWidth = 0.14; g.strokeRect(tr.x - m, tr.y - m, 2 * m, 2 * m);
+
+    // Torres redondas
+    for (const t of this.torres) {
+      const r = t.r;
+      g.beginPath(); g.arc(t.x, t.y, r, 0, Math.PI * 2);
+      g.fillStyle = '#c9c2b2'; g.fill(); g.strokeStyle = C; g.lineWidth = 0.12; g.stroke();
+      g.beginPath(); g.arc(t.x, t.y, r * 0.7, 0, Math.PI * 2);
+      g.fillStyle = '#b3ab9a'; g.fill(); g.strokeStyle = 'rgba(0,0,0,0.3)'; g.lineWidth = 0.06; g.stroke();
+      const n = Math.round(r * 5);
+      for (let a = 0; a < n; a++) {
+        const ang = a / n * Math.PI * 2;
+        g.save(); g.translate(t.x + Math.cos(ang) * r * 0.89, t.y + Math.sin(ang) * r * 0.89); g.rotate(ang);
+        g.fillStyle = '#9d9585'; g.fillRect(-0.15, -0.3, 0.3, 0.6); g.restore();
+      }
+    }
 
     // Árboles (copas redondas)
     for (const a of this.arboles) {

@@ -13,8 +13,9 @@ const CAMINOS = {
   INF: 32000,
 
   // Devuelve un campo (Int16Array con la distancia de cada casilla al destino)
-  campo(destinos, bando) {
-    const clave = bando + '|' + (bando !== 'aliado' ? MAPA.versionEnemigo + '|' : '') + destinos.join(',');
+  // nombre (opcional): clave corta para la caché cuando hay muchos destinos (p. ej. 'plaza')
+  campo(destinos, bando, nombre = null) {
+    const clave = bando + '|' + (bando !== 'aliado' ? MAPA.versionEnemigo + '|' : '') + (nombre || destinos.join(','));
     let c = this.cache.get(clave);
     if (c) return c;
     if (this.cache.size > 400) this.cache.clear();
@@ -49,10 +50,11 @@ const CAMINOS = {
     return mejor === null ? null : { celda: mejor, escala };
   },
 
-  // Casilla transitable más cercana a un punto (por si se manda a alguien a un árbol, al torreón...)
-  celdaValida(x, y, bando, nivelDeseado = null) {
+  // Casilla transitable más cercana a un punto (por si se manda a alguien a una casa, una puerta...)
+  // soloDentro: solo casillas dentro del castillo (para el despliegue)
+  celdaValida(x, y, bando, nivelDeseado = null, soloDentro = false) {
     const c0 = MAPA.celda(limitar(x, 0.5, MAPA.W - 0.5), limitar(y, 0.5, MAPA.H - 0.5));
-    const ok = i => i >= 0 && MAPA.tipo[i] !== T.TORREON &&
+    const ok = i => i >= 0 && MAPA.tipo[i] !== T.CASA && (!soloDentro || MAPA.zona[i] > 0) &&
       !(MAPA.tipo[i] === T.PUERTA && bando !== 'aliado' && !MAPA.puertas[MAPA.puertaDe[i]].rota) &&
       (nivelDeseado === null || (MAPA.esMuro(MAPA.tipo[i]) ? 1 : 0) === nivelDeseado);
     if (ok(c0)) return c0;
